@@ -6,7 +6,7 @@
       "name": "WorkBuddy (CodeBuddy)",
       "description": "Wraps Tencent CodeBuddy (copilot.tencent.com) as a CLIProxyAPI provider. Supports QR/OAuth login, panel-paste or uploaded API-key credentials, Claude Code system-template sanitization, hy3 max thinking, and true async streaming via host.stream.emit.",
       "author": "WslzGmzs",
-      "version": "0.2.0",
+      "version": "0.3.3",
       "repository": "https://github.com/WslzGmzs/workbuddy-cli-proxy",
       "homepage": "https://github.com/WslzGmzs/workbuddy-cli-proxy",
       "license": "MIT",
@@ -15,7 +15,8 @@
         "CodeBuddy",
         "WorkBuddy",
         "Claude"
-      ]
+      ],
+      "notes": "0.3.3: fix api_key bool metadata bug (storage_parse_error) + add 10 models (glm-5.3 family, kimi-k3/k2.8/k2.6, deepseek-v4.1-flash, hy4-preview, step-5-preview, space-bunny)"
     }
   ]
 }

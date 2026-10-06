@@ -375,15 +375,25 @@ func wbModels() []pluginapi.ModelInfo {
 		contextLength int64
 	}{
 		{"glm-5.2", "GLM-5.2", 1000000},
+		{"glm-5.3", "GLM-5.3", 1000000},
+		{"glm-5.3-flash", "GLM-5.3 Flash", 1000000},
+		{"glm-5.3-flashx", "GLM-5.3 FlashX", 1000000},
 		{"glm-5.1", "GLM-5.1", 131072},
 		{"glm-5v-turbo", "GLM-5V Turbo", 131072},
+		{"kimi-k2.6", "Kimi K2.6", 262144},
 		{"kimi-k2.7", "Kimi K2.7", 262144},
+		{"kimi-k2.8-preview", "Kimi K2.8 Preview", 1048576},
+		{"kimi-k3", "Kimi K3", 1048576},
 		{"minimax-m3-pay", "MiniMax M3", 204800},
 		{"hy3", "Hy3", 262144},
 		{"hy3-preview", "Hy3 Preview", 262144},
 		{"hy3-preview-agent", "Hy3 Preview Agent", 262144},
+		{"hy4-preview", "Hy4 Preview", 262144},
 		{"deepseek-v4-pro", "DeepSeek V4 Pro", 1000000},
 		{"deepseek-v4-flash", "DeepSeek V4 Flash", 1000000},
+		{"deepseek-v4.1-flash", "DeepSeek V4.1 Flash", 1000000},
+		{"step-5-preview", "Step 5 Preview", 262144},
+		{"space-bunny", "Space Bunny", 262144},
 	}
 	models := make([]pluginapi.ModelInfo, 0, len(specs))
 	for _, m := range specs {
@@ -1146,7 +1156,12 @@ func toAuthData(sa *storedAuth, fileName string) pluginapi.AuthData {
 		meta["model-aliases"] = append([]modelAlias(nil), persist.ModelAliases...)
 	}
 	if persist.isAPIKey() {
-		meta["api_key"] = true
+		// Do NOT set meta["api_key"] (not even as a bool marker). CPA's
+		// mergedStorageJSON overlays metadata onto the storage JSON, so a
+		// bool here would replace the real api_key string on disk and the
+		// next parseStored fails with storage_parse_error (cannot unmarshal
+		// bool into storedAuth.api_key). The mode is already recorded via
+		// meta["auth_type"]; the key itself lives in the storage JSON root.
 		if persist.UserID != "" {
 			meta["user_id"] = persist.UserID
 		}
