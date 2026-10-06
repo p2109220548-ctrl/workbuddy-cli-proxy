@@ -4,7 +4,7 @@
 
 Clean-room Go rewrite of the **workbuddy** [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) (CPA) plugin: wraps Tencent **CodeBuddy** (`copilot.tencent.com`) as an OpenAI-compatible provider for CPA. Original workbuddy design credited to Sliverkiss (`cpa-plugin`).
 
-Module: `github.com/WslzGmzs/workbuddy-cli-proxy` · Plugin ID: **`workbuddy`** · Go **1.26+** · depends on `CLIProxyAPI/v7` (plugin ABI/API only).
+Module: `github.com/p2109220548-ctrl/workbuddy-cli-proxy` · Plugin ID: **`workbuddy`** · Go **1.26+** · depends on `CLIProxyAPI/v7` (plugin ABI/API only).
 
 ## Layout
 
@@ -99,7 +99,7 @@ API key management page (`/v0/resource/plugins/workbuddy/api-key`) supports ligh
 - Prefer helpers in `main.go` unless size forces a split.
 - Inject version with `-X main.pluginVersion=...` on release builds.
 - Keep model ids stable; context lengths in `wbModels`.
-- Plugin store `repository` field must be exact `https://github.com/WslzGmzs/workbuddy-cli-proxy` (no trailing slash, no `.git`).
+- Plugin store `repository` field must be exact `https://github.com/p2109220548-ctrl/workbuddy-cli-proxy` (no trailing slash, no `.git`).
 - Root `registry.json` is the private `store-sources` entry point; version field is display fallback only — real version comes from GitHub latest release tag `v*`.
 
 ## Docs to read first

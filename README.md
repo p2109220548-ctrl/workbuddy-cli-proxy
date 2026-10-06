@@ -4,7 +4,9 @@
 
 对 [Sliverkiss/cpa-plugin](https://github.com/Sliverkiss/cpa-plugin) 公开 `workbuddy.so` 的 clean-room 逆向重写，补齐了源码与多架构构建；workbuddy 的原始设计归属 Sliverkiss。
 
-插件 ID：`workbuddy` · 模块：`github.com/WslzGmzs/workbuddy-cli-proxy`
+本仓库基于 [WslzGmzs/workbuddy-cli-proxy](https://github.com/WslzGmzs/workbuddy-cli-proxy) v0.3.2 修改：修复 api_key bool 元数据覆盖 bug，模型表 10 → 20。感谢上游与原始作者。
+
+插件 ID：`workbuddy` · 模块：`github.com/p2109220548-ctrl/workbuddy-cli-proxy`
 
 ## 工作原理
 
@@ -16,7 +18,7 @@
 
 ## 模型
 
-`glm-5.2` · `glm-5.1` · `glm-5v-turbo` · `kimi-k2.7` · `minimax-m3-pay` · `hy3` · `hy3-preview` · `hy3-preview-agent` · `deepseek-v4-pro` · `deepseek-v4-flash`
+`glm-5.2` · `glm-5.1` · `glm-5.3` · `glm-5.3-flash` · `glm-5.3-flashx` · `glm-5v-turbo` · `kimi-k2.6` · `kimi-k2.7` · `kimi-k2.8-preview` · `kimi-k3` · `minimax-m3-pay` · `hy3` · `hy3-preview` · `hy3-preview-agent` · `hy4-preview` · `deepseek-v4-pro` · `deepseek-v4-flash` · `deepseek-v4.1-flash` · `step-5-preview` · `space-bunny`
 
 具体可用性以 CodeBuddy 账号权限为准。
 
@@ -49,7 +51,7 @@ plugins:
   dir: "plugins"
   # 额外商店源：指向 raw registry.json（GitHub / 自建 HTTP 均可）
   store-sources:
-    - "https://raw.githubusercontent.com/WslzGmzs/workbuddy-cli-proxy/main/registry.json"
+    - "https://raw.githubusercontent.com/p2109220548-ctrl/workbuddy-cli-proxy/main/registry.json"
   configs:
     workbuddy: { enabled: true, priority: 100 }
 ```
@@ -79,7 +81,7 @@ POST /v0/management/plugin-store/workbuddy/install
 **前置**：CLIProxyAPI v7.2.x（带 CGO / 插件支持）、Go 1.26+、gcc；架构与 CPA 一致。
 
 ```bash
-git clone https://github.com/WslzGmzs/workbuddy-cli-proxy.git
+git clone https://github.com/p2109220548-ctrl/workbuddy-cli-proxy.git
 cd workbuddy-cli-proxy
 
 # 当前平台
@@ -270,7 +272,7 @@ CPA 宿主本身支持 401/402/429 后冷却并换下一张 workbuddy 凭据，�
 
 1. 推送 tag：`git tag v0.2.0 && git push origin v0.2.0`
 2. GitHub Actions（`.github/workflows/build.yml`）构建多平台 zip + `checksums.txt` 并创建 Release
-3. 向 [CLIProxyAPI-Plugins-Store](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) 提 PR，仅追加 `docs/plugin-store-entry.json` 中的条目到 `registry.json`（`repository` 必须是 `https://github.com/WslzGmzs/workbuddy-cli-proxy`）
+3. 向 [CLIProxyAPI-Plugins-Store](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) 提 PR，仅追加 `docs/plugin-store-entry.json` 中的条目到 `registry.json`（`repository` 必须是 `https://github.com/p2109220548-ctrl/workbuddy-cli-proxy`）
 4. 之后只需打新 tag 发版，商店会读 latest release，无需每次改 registry
 
 规范摘要：

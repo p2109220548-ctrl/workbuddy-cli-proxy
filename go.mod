@@ -1,4 +1,4 @@
-module github.com/WslzGmzs/workbuddy-cli-proxy
+module github.com/p2109220548-ctrl/workbuddy-cli-proxy
 
 go 1.26.0
 
