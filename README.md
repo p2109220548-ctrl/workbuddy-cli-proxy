@@ -20,7 +20,7 @@
 - [最新发布页](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/latest)
 - [v0.3.4 发布页](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.4)
 
-### 为什么之前还是 0.3.3
+### 三处版本号核对
 
 安装时可以分别核对以下三处。
 
@@ -213,7 +213,7 @@ OAuth 扫码结果默认不带这些；可在 CPA 面板 PATCH 凭据，或直�
 
 #### 为何「禁用了还能拉模型」？
 
-旧版 workbuddy 用 **`model.static` + ExecutorModelScopeBoth`**，模型挂在 **插件静态表** 上，不跟单条凭据走。CPA 禁用凭据时只 `UnregisterClient(auth.ID)`，**静态插件模型仍在**。
+旧版 workbuddy 用 **`model.static` 与 `ExecutorModelScopeBoth`**，模型挂在 **插件静态表** 上，不跟单条凭据走。CPA 禁用凭据时只 `UnregisterClient(auth.ID)`，**静态插件模型仍在**。
 
 现已改为：
 
@@ -363,6 +363,10 @@ Release 资产由 Actions 产出：
 | zip 内容 | 根目录仅 `workbuddy.so` / `.dylib` / `.dll` |
 | 校验 | `checksums.txt`（sha256sum 格式） |
 | 商店 `repository` | `https://github.com/p2109220548-ctrl/workbuddy-cli-proxy` |
+
+## 配套工作流
+
+若需以 `deepseek-v4.1-flash(max)` 为主驱动，把 CPA 反代优先路由与无头 CodeBuddy CLI 自动兜底接入子代理编排与 ISO 周留痕，可搭配 [deepseek-agent-workflow](https://github.com/p2109220548-ctrl/deepseek-agent-workflow)。
 
 ## License
 
