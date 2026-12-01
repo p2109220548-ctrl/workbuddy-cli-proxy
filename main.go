@@ -80,8 +80,8 @@ import (
 
 // pluginVersion is injected at link time for release builds:
 //
-//	-ldflags "-X main.pluginVersion=0.2.0"
-var pluginVersion = "0.2.0"
+//	-ldflags "-X main.pluginVersion=0.3.4"
+var pluginVersion = "0.3.4"
 
 const (
 	providerName   = "workbuddy"

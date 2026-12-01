@@ -4,9 +4,33 @@
 
 对 [Sliverkiss/cpa-plugin](https://github.com/Sliverkiss/cpa-plugin) 公开 `workbuddy.so` 的 clean-room 逆向重写，补齐了源码与多架构构建；workbuddy 的原始设计归属 Sliverkiss。
 
-本仓库基于 [WslzGmzs/workbuddy-cli-proxy](https://github.com/WslzGmzs/workbuddy-cli-proxy) v0.3.2 修改：修复 api_key bool 元数据覆盖 bug，模型表 10 → 20。感谢上游与原始作者。
+本仓库基于 [WslzGmzs/workbuddy-cli-proxy](https://github.com/WslzGmzs/workbuddy-cli-proxy) v0.3.2。感谢上游与原始作者。
 
-插件 ID：`workbuddy` · 模块：`github.com/p2109220548-ctrl/workbuddy-cli-proxy`
+插件 ID：`workbuddy` · 模块：`github.com/p2109220548-ctrl/workbuddy-cli-proxy` · 本次正式版本 **v0.3.4**
+
+## v0.3.4 有什么变化
+
+- 模型表扩到 **22 个**，新增 `minimax-m2.7` 与 `minimax-m3.1-flash` 两个 MiniMax 条目。
+- 思考档位覆盖 **6 款模型**，其中 MiniMax M3.1 Flash 支持五档，完整表见[思考模式](#思考模式)。
+- Windows 安装包和校验清单见 Release，升级步骤见[安装](#安装)。
+- 已在 CPA **v8.0.15 / v8.1.10**（Windows x64，带插件支持）实测，其他版本未逐一验证。
+
+可通过下列页面下载正式安装包。
+
+- [最新发布页](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/latest)
+- [v0.3.4 发布页](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.4)
+
+### 为什么之前还是 0.3.3
+
+安装时可以分别核对以下三处。
+
+| 位置 | 是什么 | 谁决定 |
+|------|--------|--------|
+| `main` 分支 | 源码，给开发者和构建用 | 最后一次提交 |
+| GitHub Release | 可安装的 ZIP，内含编译好的 DLL | 打 tag 后由 Actions 生成 |
+| 本机 `plugins\workbuddy.dll` | CPA 真正加载的库 | 你替换的文件和重启动作 |
+
+推送 main 会更新源码。推送版本标签并完成 Actions 构建后，商店才会读到新 Release。管理端插件列表显示当前已加载的 DLL 版本。安装新版本后重启 CPA，再查看 WorkBuddy 的版本。
 
 ## 工作原理
 
@@ -18,32 +42,26 @@
 
 ## 模型
 
+共 22 个模型 id，v0.3.4 起包含 `minimax-m2.7` 与 `minimax-m3.1-flash`：
+
 `glm-5.2` · `glm-5.1` · `glm-5.3` · `glm-5.3-flash` · `glm-5.3-flashx` · `glm-5v-turbo` · `kimi-k2.6` · `kimi-k2.7` · `kimi-k2.8-preview` · `kimi-k3` · `minimax-m2.7` · `minimax-m3-pay` · `minimax-m3.1-flash` · `hy3` · `hy3-preview` · `hy3-preview-agent` · `hy4-preview` · `deepseek-v4-pro` · `deepseek-v4-flash` · `deepseek-v4.1-flash` · `step-5-preview` · `space-bunny`
 
-具体可用性以 CodeBuddy 账号权限为准。
+具体可用性以 CodeBuddy 账号权限为准：同一份凭据不一定能调全部模型，权限不足时上游会直接报错。
 
 ## 安装
 
-### A. 插件商店 / 在线安装（推荐）
+先判断自己属于哪种情况：
 
-仓库根目录提供符合 CPA 校验的 [`registry.json`](registry.json)（`schema_version: 1`，`install` 默认 `github-release`）。CPA 读到条目后，会去 **GitHub latest Release** 拉对应平台 zip。
+- 管理端已经加过本仓库商店源：走[商店源安装](#a-商店源安装)，让商店按 latest Release 自己拉 zip。
+- Windows 上已装过旧 DLL，或商店装不上：走[Windows 手工升级](#b-windows-手工升级)。
 
-#### 1）发布 Release 资产（安装前置）
+宿主需支持原生插件，安装包架构需与 CPA 一致。本次实测宿主为 Windows x64 上的 CPA v8.0.15 与 v8.1.10。
 
-打 tag 后 GitHub Actions 会产出：
+### A. 商店源安装
 
-- `workbuddy_<version>_<goos>_<goarch>.zip`（zip **根目录只有** `workbuddy.so` / `.dylib` / `.dll`）
-- `checksums.txt`（sha256sum 格式）
+仓库根目录的 [`registry.json`](registry.json) 符合 CPA 校验（`schema_version: 1`，`install` 默认 `github-release`）。CPA 读到条目后，会去 **GitHub latest Release** 拉对应平台的 zip。
 
-```bash
-git tag v0.2.0 && git push origin v0.2.0
-```
-
-没有 Release 资产时，商店能看到插件，但安装会失败。
-
-#### 2）在 CPA 添加本仓库商店源（私有 / 自用，马上可测）
-
-`config.yaml`：
+`config.yaml` 加上商店源：
 
 ```yaml
 plugins:
@@ -56,29 +74,51 @@ plugins:
     workbuddy: { enabled: true, priority: 100 }
 ```
 
-然后管理端 **插件商店** 刷新，应能看到 **WorkBuddy (CodeBuddy)**；或：
+然后在管理端 **插件商店** 刷新，应能看到 **WorkBuddy (CodeBuddy)**；也可以直接走接口：
 
 ```http
 GET  /v0/management/plugin-store
 POST /v0/management/plugin-store/workbuddy/install
 ```
 
-（若同 ID 多源，可用 `?source=` 指定。）
+同 ID 多源时用 `?source=` 指定。本地未推送时，也可以起个静态文件服务挂 `registry.json`，把 `store-sources` 写成那个 URL。
 
-本地未推送时，也可起静态文件服务挂载本仓库的 `registry.json`，把 `store-sources` 写成该 URL。
+安装成功后确认 `plugins.configs.workbuddy.enabled: true`，重启或热加载后日志出现 `plugin loaded ... plugin_id=workbuddy`。若商店能看到插件但安装失败，多半是对应版本的 Release 资产还没生成。
 
-#### 3）官方商店（可选）
+### B. Windows 手工升级
 
-把 [`docs/plugin-store-entry.json`](docs/plugin-store-entry.json) 合并进  
-[CLIProxyAPI-Plugins-Store/registry.json](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) 提 PR；合并后无需自配 `store-sources`。
+从已安装的 Windows x64 版本升级时，按下列步骤操作。
 
-#### 4）启用
+1. **停止现有 CPA 实例**。确认对应的 cli-proxy-api.exe 已退出，释放 DLL 占用。
+2. **备份旧 DLL**。把 `plugins\workbuddy.dll` 复制到别处，文件名带旧版本号，例如 `workbuddy_0.3.3.dll.bak`。
+3. **下载安装包与校验清单**。两份文件都在 [v0.3.4 Release](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.4)。
+   - `workbuddy_0.3.4_windows_amd64.zip`
+   - `checksums.txt`
+4. **核对 SHA-256**。在下载目录打开 PowerShell：
 
-安装成功后确认 `plugins.configs.workbuddy.enabled: true`，重启或热加载后日志出现 `plugin loaded ... plugin_id=workbuddy`。
+    ```powershell
+    Get-FileHash .\workbuddy_0.3.4_windows_amd64.zip -Algorithm SHA256
+    Select-String -Path .\checksums.txt -Pattern 'workbuddy_0.3.4_windows_amd64.zip'
+    ```
 
-### B. 本地编译
+    核对两处 SHA-256 一致后再安装。
 
-**前置**：CLIProxyAPI v7.2.x（带 CGO / 插件支持）、Go 1.26+、gcc；架构与 CPA 一致。
+5. **解压并替换**。zip 根目录只有一个 `workbuddy.dll`，把它覆盖到 CPA 的 `plugins\` 下与旧文件同名的位置。宿主若按平台分目录，则放进 `plugins\windows\amd64\`。文件名保持 `workbuddy` 不变，它要和插件 ID 对应。
+6. **启动 CPA 并验证加载**。检查管理端与模型列表。
+    - 管理端插件列表中 WorkBuddy 已启用，版本为 0.3.4。
+    - 也可通过管理接口 `GET /v0/management/plugins` 核对插件和版本。
+    - 有效 WorkBuddy 凭据启用后，`/v1/models` 应列出 `deepseek-v4.1-flash`。发一次短流式请求确认实答。
+
+任何一项不符就回滚：停 CPA，把备份的旧 DLL 改回 `workbuddy.dll`，再启动。
+
+### C. 官方商店（可选）
+
+把根 [`registry.json`](registry.json) 的 `plugins` 数组里那条 workbuddy 条目追加到
+[CLIProxyAPI-Plugins-Store/registry.json](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) 提 PR；合并后无需自配 `store-sources`。条目中的 `repository` 必须是 `https://github.com/p2109220548-ctrl/workbuddy-cli-proxy`，不带结尾斜杠，也不带 `.git`。
+
+### D. 本地编译
+
+构建需要 Go 1.26+ 和匹配目标架构的 C 工具链。加载需要支持原生插件的 CPA。以下命令在 Bash 中执行。
 
 ```bash
 git clone https://github.com/p2109220548-ctrl/workbuddy-cli-proxy.git
@@ -89,15 +129,15 @@ make build
 # → dist/workbuddy.so | .dylib | .dll
 
 # 指定平台并打成商店兼容 zip
-make package VERSION=0.2.0 GOOS=linux GOARCH=amd64
+make package VERSION=0.3.4 GOOS=windows GOARCH=amd64
 ```
 
 也可手写：
 
 ```bash
-CGO_ENABLED=1 GOOS=linux GOARCH=amd64 \
-  go build -buildmode=c-shared -ldflags "-s -w -X main.pluginVersion=0.2.0" \
-  -o workbuddy.so .
+CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
+  go build -buildmode=c-shared -ldflags "-s -w -X main.pluginVersion=0.3.4" \
+  -o workbuddy.dll .
 ```
 
 把产物放到 CPA 的 `plugins/`（或 `plugins/<goos>/<goarch>/`），启用配置后重启，日志出现 `plugin loaded ... plugin_id=workbuddy` 即成功。
@@ -299,20 +339,30 @@ CPA 宿主本身支持 401/402/429 后冷却并换下一张 workbuddy 凭据，�
 
 ## 发布 / 插件商店
 
-1. 推送 tag：`git tag v0.2.0 && git push origin v0.2.0`
+面向维护者。发一次版本走完这四步：
+
+1. 为已验收提交创建未使用的版本标签，再推送标签。
 2. GitHub Actions（`.github/workflows/build.yml`）构建多平台 zip + `checksums.txt` 并创建 Release
-3. 向 [CLIProxyAPI-Plugins-Store](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) 提 PR，仅追加 `docs/plugin-store-entry.json` 中的条目到 `registry.json`（`repository` 必须是 `https://github.com/p2109220548-ctrl/workbuddy-cli-proxy`）
-4. 之后只需打新 tag 发版，商店会读 latest release，无需每次改 registry
+3. 首次进官方商店时，把根 [`registry.json`](registry.json) 的 `plugins` 数组里那条 workbuddy 条目追加到 [CLIProxyAPI-Plugins-Store](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) 的 `registry.json` 提 PR
+4. 之后只需打新 tag，商店读 latest release，不用每次改 registry
+
+根 `registry.json` 同时是私有 `store-sources` 的入口，其中 `version` 只是显示兜底值，安装资产取自 GitHub Latest Release。
+
+Release 资产由 Actions 产出：
+
+- `workbuddy_<version>_<goos>_<goarch>.zip`（zip **根目录只有** `workbuddy.so` / `.dylib` / `.dll`）
+- `checksums.txt`（sha256sum 格式）
 
 规范摘要：
 
 | 项 | 要求 |
 |----|------|
 | 插件 ID | `workbuddy`（与文件名 / zip 内库名一致） |
-| Release tag | `v<version>`，如 `v0.2.0` |
-| 资产名 | `workbuddy_<version>_<goos>_<goarch>.zip` |
+| Release tag | `v<version>`，本次为 `v0.3.4` |
+| 资产名 | `workbuddy_<version>_<goos>_<goarch>.zip`，如 `workbuddy_0.3.4_windows_amd64.zip` |
 | zip 内容 | 根目录仅 `workbuddy.so` / `.dylib` / `.dll` |
 | 校验 | `checksums.txt`（sha256sum 格式） |
+| 商店 `repository` | `https://github.com/p2109220548-ctrl/workbuddy-cli-proxy` |
 
 ## License
 

@@ -17,7 +17,7 @@ Module: `github.com/p2109220548-ctrl/workbuddy-cli-proxy` · Plugin ID: **`workb
 | `.github/scripts/package-release.go` | Zip library at root + sha256 line |
 | `examples/workbuddy-api-key.json` | Manual API-key credential template |
 | `registry.json` | CPA plugin-store registry (schema_version 1, github-release) |
-| `docs/plugin-store-entry.json` | Same plugin object for official store PR |
+| `registry.json` field `plugins` | WorkBuddy entry for the official store PR |
 | `README.md` | Install, credentials, store publishing |
 
 Build artifacts (`*.so` / `*.dylib` / `*.dll` / `*.h` / `dist/` / `workbuddy_*.zip`) and credential files are gitignored — never commit tokens or API keys.
@@ -28,11 +28,11 @@ Requires **CGO** + C toolchain; GOOS/GOARCH must match the CPA host.
 
 ```bash
 make build                          # dist/workbuddy.<ext>
-make package VERSION=0.2.0 GOOS=linux GOARCH=amd64
+make package VERSION=0.3.4 GOOS=linux GOARCH=amd64
 go vet ./...
 ```
 
-Release: push tag `v0.2.0` → Actions publishes store-compatible zips + `checksums.txt`.
+Release: push a version tag such as `v0.3.4` → Actions publishes store-compatible zips + `checksums.txt`.
 
 Keep CPA pin aligned with host (**v7.2.x**). Smoke: load plugin, `plugin_id=workbuddy`, `GET /v1/models`.
 
@@ -105,5 +105,5 @@ API key management page (`/v0/resource/plugins/workbuddy/api-key`) supports ligh
 ## Docs to read first
 
 - `README.md` — install, credentials, store PR flow
-- `docs/plugin-store-entry.json` — registry entry
+- `registry.json` — registry entry
 - Comments on `rewriteModelForUpstream`, `upstreamHTTPError`, `rewriteSystemForUpstream`, `forceMaxThinking`, `handleExecStream`, `clientNeedsSSEFrame`, `parseStored` / `backendHeaders`
