@@ -18,7 +18,7 @@
 
 ## 模型
 
-`glm-5.2` · `glm-5.1` · `glm-5.3` · `glm-5.3-flash` · `glm-5.3-flashx` · `glm-5v-turbo` · `kimi-k2.6` · `kimi-k2.7` · `kimi-k2.8-preview` · `kimi-k3` · `minimax-m3-pay` · `hy3` · `hy3-preview` · `hy3-preview-agent` · `hy4-preview` · `deepseek-v4-pro` · `deepseek-v4-flash` · `deepseek-v4.1-flash` · `step-5-preview` · `space-bunny`
+`glm-5.2` · `glm-5.1` · `glm-5.3` · `glm-5.3-flash` · `glm-5.3-flashx` · `glm-5v-turbo` · `kimi-k2.6` · `kimi-k2.7` · `kimi-k2.8-preview` · `kimi-k3` · `minimax-m2.7` · `minimax-m3-pay` · `minimax-m3.1-flash` · `hy3` · `hy3-preview` · `hy3-preview-agent` · `hy4-preview` · `deepseek-v4-pro` · `deepseek-v4-flash` · `deepseek-v4.1-flash` · `step-5-preview` · `space-bunny`
 
 具体可用性以 CodeBuddy 账号权限为准。
 
@@ -252,7 +252,36 @@ curl http://localhost:8317/v1/chat/completions \
 
 ## 思考模式
 
-hy3 系列（`hy3` / `hy3-preview` / `hy3-preview-agent`）自动强制 `reasoning_effort=high`。CodeBuddy 只对 `high` 真正开深度思考。思考内容走 SSE 的 `delta.reasoning_content`。
+`reasoning_effort` 可写在 OpenAI 请求体里，也可写成 CPA 模型名后缀。表中的档位均经 CodeBuddy 转发接口实测。
+
+| 模型 | 可选 `reasoning_effort` |
+|------|------------------------|
+| `deepseek-v4.1-flash` | `none` / `low` / `high` / `max` |
+| `glm-5.3` | `low` / `high` / `max` |
+| `glm-5.3-flash` | `low` / `high` / `max` |
+| `kimi-k2.8-preview` | `low` / `high` / `max` |
+| `glm-5.2` | `high` / `xhigh` |
+| `minimax-m3.1-flash` | `low` / `medium` / `high` / `xhigh` / `max` |
+
+只有 `deepseek-v4.1-flash` 声明可关闭思考：小样本下 `none` 无思考内容。`glm-5.3-flash` 的 `none` 样本仍有思考内容，因此不声明关闭。未显式设置档位时，表中模型沿用上游默认。
+
+模型名后缀优先于请求体的 `reasoning_effort`。
+
+```bash
+# OpenAI 请求体
+curl http://localhost:8317/v1/chat/completions \
+  -H "Authorization: Bearer <api-key>" -H "Content-Type: application/json" \
+  -d '{"model":"deepseek-v4.1-flash","messages":[{"role":"user","content":"你好"}],"reasoning_effort":"max"}'
+
+# CPA 模型名后缀
+curl http://localhost:8317/v1/chat/completions \
+  -H "Authorization: Bearer <api-key>" -H "Content-Type: application/json" \
+  -d '{"model":"deepseek-v4.1-flash(max)","messages":[{"role":"user","content":"你好"}]}'
+```
+
+hy3 系列沿用插件原有的 `reasoning_effort=high` 行为。流式思考内容通过 `delta.reasoning_content` 返回。
+
+组合能否使用受账号权限影响。短请求成功只说明上游接受了该选项，不能据此判断思考深度，输出 token 数也不适合作为深度依据。
 
 ## 流式
 

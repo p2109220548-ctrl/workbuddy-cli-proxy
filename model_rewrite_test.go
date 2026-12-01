@@ -40,7 +40,10 @@ func TestResolveUpstreamModel_CredentialPrefixAndAlias(t *testing.T) {
 func TestRewriteModelForUpstream_RewritesPayload(t *testing.T) {
 	t.Parallel()
 	in := []byte(`{"model":"WorkBuddy/hy3","messages":[{"role":"user","content":"hi"}],"stream":true}`)
-	out := rewriteModelForUpstream(in, "hy3", nil)
+	out, err := rewriteModelForUpstream(in, "hy3", nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var obj map[string]any
 	if err := json.Unmarshal(out, &obj); err != nil {
 		t.Fatal(err)
@@ -63,7 +66,10 @@ func TestRewriteModelForUpstream_WithAlias(t *testing.T) {
 	}
 	in := []byte(`{"model":"WorkBuddy/hy3","stream":true}`)
 	// Host left client id (same-format path / no alias channel).
-	out := rewriteModelForUpstream(in, "WorkBuddy/hy3", sa)
+	out, err := rewriteModelForUpstream(in, "WorkBuddy/hy3", nil, sa)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var obj map[string]any
 	if err := json.Unmarshal(out, &obj); err != nil {
 		t.Fatal(err)

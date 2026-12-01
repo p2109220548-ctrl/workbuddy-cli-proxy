@@ -385,6 +385,8 @@ func wbModels() []pluginapi.ModelInfo {
 		{"kimi-k2.8-preview", "Kimi K2.8 Preview", 1048576},
 		{"kimi-k3", "Kimi K3", 1048576},
 		{"minimax-m3-pay", "MiniMax M3", 204800},
+		{"minimax-m3.1-flash", "MiniMax M3.1 Flash", 1000000},
+		{"minimax-m2.7", "MiniMax M2.7", 204800},
 		{"hy3", "Hy3", 262144},
 		{"hy3-preview", "Hy3 Preview", 262144},
 		{"hy3-preview-agent", "Hy3 Preview Agent", 262144},
@@ -397,7 +399,7 @@ func wbModels() []pluginapi.ModelInfo {
 	}
 	models := make([]pluginapi.ModelInfo, 0, len(specs))
 	for _, m := range specs {
-		models = append(models, pluginapi.ModelInfo{
+		info := pluginapi.ModelInfo{
 			ID:                         m.id,
 			Object:                     "model",
 			OwnedBy:                    providerName,
@@ -407,7 +409,12 @@ func wbModels() []pluginapi.ModelInfo {
 			ContextLength:              m.contextLength,
 			MaxCompletionTokens:        maxCompletionTokens,
 			UserDefined:                true,
-		})
+		}
+		if thinking := modelThinkingSupport(m.id); thinking != nil {
+			info.Thinking = thinking
+			info.SupportedParameters = []string{"reasoning_effort"}
+		}
+		models = append(models, info)
 	}
 	return models
 }
@@ -1678,7 +1685,10 @@ func handleExecExecute(raw []byte) ([]byte, error) {
 	// matches executor chat-completions it does not rewrite payload "model".
 	// Without this step client aliases like "WorkBuddy/hy3" leak upstream (11102).
 	body := forceStreamBody(req.Payload, req.OriginalRequest)
-	body = rewriteModelForUpstream(body, req.Model, sa)
+	body, err = rewriteModelForUpstream(body, req.Model, req.OriginalRequest, sa)
+	if err != nil {
+		return nil, err
+	}
 	body = rewriteSystemForUpstream(body)
 	if err := ensureModelAllowed(body, sa); err != nil {
 		return nil, err
@@ -1731,7 +1741,10 @@ func handleExecStream(raw []byte) ([]byte, error) {
 	}
 	// Same chat-completions path as execute: host may leave payload.model as the
 	// client-facing id (prefix/alias). Rewrite to the upstream model before send.
-	body = rewriteModelForUpstream(body, req.Model, sa)
+	body, err = rewriteModelForUpstream(body, req.Model, req.OriginalRequest, sa)
+	if err != nil {
+		return nil, err
+	}
 	body = rewriteSystemForUpstream(body)
 	if err := ensureModelAllowed(body, sa); err != nil {
 		return nil, err
@@ -2077,10 +2090,7 @@ func sanitizeBlockedTemplates(s string) string {
 	return s
 }
 
-// forceMaxThinking pins reasoning_effort to "high" for hy3-family models so
-// Tencent Hunyuan 3 always reasons at maximum depth. CodeBuddy only honors
-// "high" for deep thinking (medium/low/max/xhigh/ultra all fall back to no
-// reasoning), so we override whatever the client sent. Returns true if changed.
+// forceMaxThinking preserves the legacy Hy3 request behavior by forcing high.
 func forceMaxThinking(obj map[string]any) bool {
 	model, _ := obj["model"].(string)
 	// After rewriteModelForUpstream the id should already be bare (hy3…); still
@@ -2097,30 +2107,30 @@ func forceMaxThinking(obj map[string]any) bool {
 }
 
 // rewriteModelForUpstream writes the host-resolved / alias-mapped upstream model
-// id into the request body. CPA puts the resolved id on ExecutorRequest.Model
+// id and explicit thinking suffix into the request body. CPA puts the resolved id on ExecutorRequest.Model
 // but leaves payload.model unchanged for same-format chat-completions.
-func rewriteModelForUpstream(payload []byte, hostModel string, sa *storedAuth) []byte {
+func rewriteModelForUpstream(payload []byte, hostModel string, original []byte, sa *storedAuth) ([]byte, error) {
 	if len(payload) == 0 {
-		return payload
+		return payload, nil
 	}
 	var obj map[string]any
-	if json.Unmarshal(payload, &obj) != nil {
-		return payload
+	if json.Unmarshal(payload, &obj) != nil || obj == nil {
+		return payload, nil
 	}
 	payloadModel, _ := obj["model"].(string)
-	resolved := resolveUpstreamModel(hostModel, payloadModel, sa)
-	if resolved == "" {
-		return payload
+	resolved, changed, err := applyThinkingSuffix(obj, hostModel, payloadModel, original, sa)
+	if err != nil {
+		return nil, err
 	}
-	if cur, _ := obj["model"].(string); cur == resolved {
-		return payload
+	if resolved == "" || (payloadModel == resolved && !changed) {
+		return payload, nil
 	}
 	obj["model"] = resolved
 	out, err := json.Marshal(obj)
 	if err != nil {
-		return payload
+		return payload, nil
 	}
-	return out
+	return out, nil
 }
 
 // resolveUpstreamModel prefers the host-resolved model, then the payload model,

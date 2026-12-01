@@ -83,7 +83,7 @@ API key management page (`/v0/resource/plugins/workbuddy/api-key`) supports ligh
 ## Gotchas (do not “simplify” away)
 
 1. **Claude Code blocklist** — `sanitizeBlockedTemplates` (`CLI`→`CLI tool`, `Main branch`→`Default branch`).
-2. **hy3 thinking** — bare / hy3-family model → force `reasoning_effort=high`.
+2. **hy3 thinking** — bare / hy3-family model → force `reasoning_effort=high`. The verified model-specific choices in `thinking.go` apply to the other supported models. A valid named suffix overrides an existing body effort.
 3. **Model id for upstream** — CPA resolves prefix/alias into `ExecutorRequest.Model` but does **not** rewrite payload `model` when formats already match chat-completions. Always run `rewriteModelForUpstream` before send (strip `prefix/` / `WorkBuddy/`, reverse `model_aliases`), else CodeBuddy returns `11102 model … service info not found`.
 4. **Streaming** — true streaming via host emit; emit failure stops pump. For async stream, open upstream **before** returning so 4xx/429 become execute_stream errors (not mid-stream emit).
 5. **Upstream errors / cooldown** — return `statusError` with `HTTPStatus` and put `http_status` on the RPC error envelope. CPA `MarkResult` only cools / rotates on 401/402/403/404/429 when status is present; plain `fmt.Errorf("upstream 429:…")` does nothing. CodeBuddy quota exhausted (`14018` / `额度已用尽`) → 429 + ~30m `RetryAfter`.
