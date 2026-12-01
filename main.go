@@ -352,7 +352,7 @@ func wbRegistration() registration {
 			Name:             providerName,
 			Version:          pluginVersion,
 			Author:           "WslzGmzs (clean-room rebuild; original workbuddy by Sliverkiss)",
-			GitHubRepository: "https://github.com/WslzGmzs/workbuddy-cli-proxy",
+			GitHubRepository: "https://github.com/p2109220548-ctrl/workbuddy-cli-proxy",
 		},
 		Capabilities: registrationCapability{
 			ModelProvider: true,
