@@ -1,181 +1,201 @@
 # workbuddy-cli-proxy
 
-把**腾讯 CodeBuddy**（`copilot.tencent.com`）封装成 [CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI)（CPA）插件。任何支持 OpenAI / Anthropic 协议的客户端（Claude Code、Cursor、Cline、SDK……）都能直接调用 CodeBuddy 背后的模型。
+把腾讯 **CodeBuddy** 封装为 [CLIProxyAPI][cpa] 插件（简称 CPA）。客户端用标准 OpenAI 或 Anthropic 协议即可调用 CodeBuddy 模型池。
 
-对 [Sliverkiss/cpa-plugin](https://github.com/Sliverkiss/cpa-plugin) 公开 `workbuddy.so` 的 clean-room 逆向重写，补齐了源码与多架构构建；workbuddy 的原始设计归属 Sliverkiss。
+- **当前版本**：`v0.3.4`，插件 ID 为 `workbuddy`。
+- **模型规模**：内置 22 个模型 ID，其中 6 款支持可选思考档位。
+- **双模式鉴权**：支持面板 OAuth 扫码与 API Key 凭据，支持多账号 429 冷却轮换。
+- **客户端适配**：自动改写被上游审核拦截的 Claude Code 固定提示词，并支持真流式输出。
+- **宿主兼容**：Windows x64 的 CPA `v8.0.15` 与 `v8.1.10` 实测通过。
 
-本仓库基于 [WslzGmzs/workbuddy-cli-proxy](https://github.com/WslzGmzs/workbuddy-cli-proxy) v0.3.2。感谢上游与原始作者。
+```text
+客户端：Claude Code、Cursor、Cherry Studio、Python
+    |
+    |  OpenAI /v1 或 Anthropic /v1/messages 协议
+    v
+CLIProxyAPI 网关：127.0.0.1:8317
+    |
+    |  Plugin ABI 调用
+    v
+workbuddy 插件：协议改写、别名还原、思考档位
+    |
+    |  HTTPS 流式转发
+    v
+腾讯 CodeBuddy 云端：copilot.tencent.com
+```
 
-插件 ID：`workbuddy` · 模块：`github.com/p2109220548-ctrl/workbuddy-cli-proxy` · 本次正式版本 **v0.3.4**
+## 快速开始
 
-## v0.3.4 有什么变化
+| 步骤 | 操作 | 详见 |
+| :---: | :--- | :--- |
+| 1 | 部署 CPA `v8.x` 并写入 `store-sources` | 前置：部署 CLIProxyAPI 总实现 |
+| 2 | 在插件商店安装 WorkBuddy 并配置凭据 | 方式 A 与凭据配置 |
+| 3 | 客户端指向 `http://127.0.0.1:8317/v1` | 客户端接入示例 |
 
-- 模型表扩到 **22 个**，新增 `minimax-m2.7` 与 `minimax-m3.1-flash` 两个 MiniMax 条目。
-- 思考档位覆盖 **6 款模型**，其中 MiniMax M3.1 Flash 支持五档，完整表见[思考模式](#思考模式)。
-- Windows 安装包和校验清单见 Release，升级步骤见[安装](#安装)。
-- 已在 CPA **v8.0.15 / v8.1.10**（Windows x64，带插件支持）实测，其他版本未逐一验证。
+## 上游源仓库与总实现
 
-可通过下列页面下载正式安装包。
+本插件运行在 **CLIProxyAPI** 宿主生态中。下表列出总实现、官方配套与源插件谱系，便于核对来源与版本关系。
 
-- [最新发布页](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/latest)
-- [v0.3.4 发布页](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.4)
+| 角色 | 仓库 | 说明 |
+| :--- | :--- | :--- |
+| 本插件主仓 | [p2109220548-ctrl/workbuddy-cli-proxy](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy) | 源码、文档与发布资产的唯一出口，当前 `v0.3.4` |
+| 总实现宿主 | [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) | 核心协议网关，约 6 万 Stars，提供协议转换、管理面板与插件宿主 |
+| 桌面端宿主 | [router-for-me/EasyCLIProxyAPI](https://github.com/router-for-me/EasyCLIProxyAPI) | 官方图形界面启动器，约 3.8 千 Stars，负责网关配置与启停 |
+| 官方插件商店 | [router-for-me/CLIProxyAPI-Plugins-Store](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) | CPA 官方插件注册索引仓库 |
+| 高星源插件 | [lovingfish/workbuddy-cliproxy](https://github.com/lovingfish/workbuddy-cliproxy) | 上游 Go clean-room 实现，200 Stars |
+| 并行分支 | [WslzGmzs/workbuddy-cli-proxy](https://github.com/WslzGmzs/workbuddy-cli-proxy) | 在源插件基础上补充商店元数据与 API Key 支持的 `v0.3.2` 分支 |
+| 同源 Fork 仓 | [p2109220548-ctrl/workbuddy-cliproxy](https://github.com/p2109220548-ctrl/workbuddy-cliproxy) | Fork 自 lovingfish 源插件，同步全套特性并保留上游社区入口 |
 
-### 三处版本号核对
-
-安装时可以分别核对以下三处。
-
-| 位置 | 是什么 | 谁决定 |
-|------|--------|--------|
-| `main` 分支 | 源码，给开发者和构建用 | 最后一次提交 |
-| GitHub Release | 可安装的 ZIP，内含编译好的 DLL | 打 tag 后由 Actions 生成 |
-| 本机 `plugins\workbuddy.dll` | CPA 真正加载的库 | 你替换的文件和重启动作 |
-
-推送 main 会更新源码。推送版本标签并完成 Actions 构建后，商店才会读到新 Release。管理端插件列表显示当前已加载的 DLL 版本。安装新版本后重启 CPA，再查看 WorkBuddy 的版本。
+Fork 镜像仓保留上游社区入口，便于从源插件页面进入本实现。安装与提 issue 均以主仓为准。
 
 ## 工作原理
 
-在 CPA 里注册为 `workbuddy` provider：
+插件在 CPA 内注册为 `workbuddy` provider，承担三项职责。
 
-- **OAuth / 扫码登录** + token 刷新
-- **手动 API Key** 凭据（上传 JSON 即可）
-- 请求转发到 `copilot.tencent.com/v2/chat/completions`
+- **登录与鉴权**：支持管理面板 OAuth 扫码与令牌自动刷新，也支持上传或粘贴 API Key。
+- **协议与模型转发**：请求发往 `copilot.tencent.com/v2/chat/completions`，插件还原别名并完成流式聚合。
+- **凭据绑定模型**：模型挂在启用中的凭据上，`workbuddy` 凭据全部禁用后模型自动从 `/v1/models` 隐藏。
 
-## 模型
+## 支持模型（22 个）
 
-共 22 个模型 id，v0.3.4 起包含 `minimax-m2.7` 与 `minimax-m3.1-flash`：
+全系模型声明输出上限为 `8192` tokens，实际可用性以 CodeBuddy 账号权限为准。
 
-`glm-5.2` · `glm-5.1` · `glm-5.3` · `glm-5.3-flash` · `glm-5.3-flashx` · `glm-5v-turbo` · `kimi-k2.6` · `kimi-k2.7` · `kimi-k2.8-preview` · `kimi-k3` · `minimax-m2.7` · `minimax-m3-pay` · `minimax-m3.1-flash` · `hy3` · `hy3-preview` · `hy3-preview-agent` · `hy4-preview` · `deepseek-v4-pro` · `deepseek-v4-flash` · `deepseek-v4.1-flash` · `step-5-preview` · `space-bunny`
+| 家族 | 模型 ID | 上下文窗口 | 备注 |
+| :--- | :--- | :---: | :--- |
+| DeepSeek | `deepseek-v4-pro` · `deepseek-v4-flash` · `deepseek-v4.1-flash` | 1,000,000 | `v4.1-flash` 支持 `none` 关闭与三档思考 |
+| GLM | `glm-5.2` · `glm-5.3` · `glm-5.3-flash` · `glm-5.3-flashx` | 1,000,000 | `glm-5.2`、`5.3` 与 `5.3-flash` 支持思考档位 |
+| GLM 其他 | `glm-5.1` · `glm-5v-turbo` | 131,072 | `glm-5v-turbo` 支持多模态识图 |
+| Kimi 旗舰 | `kimi-k2.8-preview` · `kimi-k3` | 1,048,576 | `k2.8-preview` 支持三档思考 |
+| Kimi 常规 | `kimi-k2.6` · `kimi-k2.7` | 262,144 | 面向常规对话与代码辅助 |
+| MiniMax | `minimax-m3.1-flash` | 1,048,576 | 支持五档思考 |
+| MiniMax 常规 | `minimax-m2.7` · `minimax-m3-pay` | 204,800 | 按账号权限开通 |
+| 腾讯混元 | `hy3` · `hy3-preview` · `hy3-preview-agent` · `hy4-preview` | 262,144 | `hy3` 系默认以 `high` 档思考 |
+| 其他预览 | `step-5-preview` · `space-bunny` | 262,144 | 权限随账号动态下发 |
 
-具体可用性以 CodeBuddy 账号权限为准：同一份凭据不一定能调全部模型，权限不足时上游会直接报错。
+## 安装与部署
 
-## 安装
+### 前置：部署 CLIProxyAPI 总实现
 
-先判断自己属于哪种情况：
+本插件以原生插件形式加载，需先准备 **CLIProxyAPI** 网关。建议使用 `v8.x` 及以上版本，当前最新为 `v8.1.11`。
 
-- 管理端已经加过本仓库商店源：走[商店源安装](#a-商店源安装)，让商店按 latest Release 自己拉 zip。
-- Windows 上已装过旧 DLL，或商店装不上：走[Windows 手工升级](#b-windows-手工升级)。
-
-宿主需支持原生插件，安装包架构需与 CPA 一致。本次实测宿主为 Windows x64 上的 CPA v8.0.15 与 v8.1.10。
-
-### A. 商店源安装
-
-仓库根目录的 [`registry.json`](registry.json) 符合 CPA 校验（`schema_version: 1`，`install` 默认 `github-release`）。CPA 读到条目后，会去 **GitHub latest Release** 拉对应平台的 zip。
-
-`config.yaml` 加上商店源：
+1. 前往 [CLIProxyAPI Releases][cpa-rel] 下载对应系统压缩包并解压。
+2. 也可选择图形客户端 [EasyCLIProxyAPI][easy-cpa] 管理网关启停。
+3. 在网关目录新建 `auths` 文件夹与 `config.yaml`，写入最小可用配置。
 
 ```yaml
+config-version: 8
+server:
+  host: "127.0.0.1"
+  port: 8317
+management:
+  allow-remote: false
+  secret-key: "REPLACE_WITH_MANAGEMENT_SECRET"
+access:
+  api-keys:
+    - "REPLACE_WITH_CLIENT_API_KEY"
+oauth:
+  auth-dir: "./auths"
 plugins:
   enabled: true
   dir: "plugins"
-  # 额外商店源：指向 raw registry.json（GitHub / 自建 HTTP 均可）
   store-sources:
     - "https://raw.githubusercontent.com/p2109220548-ctrl/workbuddy-cli-proxy/main/registry.json"
   configs:
-    workbuddy: { enabled: true, priority: 100 }
+    workbuddy:
+      enabled: true
+      priority: 100
 ```
 
-然后在管理端 **插件商店** 刷新，应能看到 **WorkBuddy (CodeBuddy)**；也可以直接走接口：
+4. 启动网关 `cli-proxy-api.exe --config config.yaml`，再进入管理界面完成授权。
+
+### 方式 A：通过 CPA 商店源安装（推荐）
+
+根路径 [`registry.json`](registry.json) 已按 CPA 商店格式声明插件入口，CPA 会自动拉取最新 Release 资产。
+
+1. 按上文在 `config.yaml` 的 `plugins.store-sources` 中保留本仓库 raw 地址并重启 CPA。
+2. 打开管理面板的插件商店刷新列表，找到 **WorkBuddy** 后点击安装。
+3. 也可直接调用管理接口触发查询与安装：
 
 ```http
 GET  /v0/management/plugin-store
 POST /v0/management/plugin-store/workbuddy/install
 ```
 
-同 ID 多源时用 `?source=` 指定。本地未推送时，也可以起个静态文件服务挂 `registry.json`，把 `store-sources` 写成那个 URL。
+日志输出 `plugin loaded ... plugin_id=workbuddy` 且管理接口返回版本 `0.3.4`，即完成部署。
 
-安装成功后确认 `plugins.configs.workbuddy.enabled: true`，重启或热加载后日志出现 `plugin loaded ... plugin_id=workbuddy`。若商店能看到插件但安装失败，多半是对应版本的 Release 资产还没生成。
+### 方式 B：Windows 手工替换 DLL
 
-### B. Windows 手工升级
+商店下载受限或需要在已有安装上覆盖更新时，可手动下载压缩包替换。
 
-从已安装的 Windows x64 版本升级时，按下列步骤操作。
+1. **停止网关**：退出正在运行的 `cli-proxy-api.exe`，解除 DLL 文件占用。
+2. **备份当前文件**：将 `plugins\workbuddy.dll` 备份为 `workbuddy.dll.bak`。
+3. **下载资产**：从 [v0.3.4 发布页][rel-v034] 获取 ZIP 包与 `checksums.txt`。
+4. **校验哈希**：在下载目录打开 PowerShell，按下面命令核对 SHA-256。
 
-1. **停止现有 CPA 实例**。确认对应的 cli-proxy-api.exe 已退出，释放 DLL 占用。
-2. **备份旧 DLL**。把 `plugins\workbuddy.dll` 复制到别处，文件名带旧版本号，例如 `workbuddy_0.3.3.dll.bak`。
-3. **下载安装包与校验清单**。两份文件都在 [v0.3.4 Release](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.4)。
-   - `workbuddy_0.3.4_windows_amd64.zip`
-   - `checksums.txt`
-4. **核对 SHA-256**。在下载目录打开 PowerShell：
+```powershell
+Get-FileHash .\workbuddy_0.3.4_windows_amd64.zip -Algorithm SHA256
+Select-String -Path .\checksums.txt -Pattern 'workbuddy_0.3.4_windows_amd64.zip'
+```
 
-    ```powershell
-    Get-FileHash .\workbuddy_0.3.4_windows_amd64.zip -Algorithm SHA256
-    Select-String -Path .\checksums.txt -Pattern 'workbuddy_0.3.4_windows_amd64.zip'
-    ```
+5. **解压替换**：将压缩包根目录内的 `workbuddy.dll` 放入 CPA 的 `plugins\` 目录。
+6. **启动核验**：重启 CPA 后访问 `/v0/management/plugins` 确认版本为 `0.3.4`。
 
-    核对两处 SHA-256 一致后再安装。
+出现异常时，停止 CPA 并用备份文件覆盖回 `workbuddy.dll` 即可回滚。
 
-5. **解压并替换**。zip 根目录只有一个 `workbuddy.dll`，把它覆盖到 CPA 的 `plugins\` 下与旧文件同名的位置。宿主若按平台分目录，则放进 `plugins\windows\amd64\`。文件名保持 `workbuddy` 不变，它要和插件 ID 对应。
-6. **启动 CPA 并验证加载**。检查管理端与模型列表。
-    - 管理端插件列表中 WorkBuddy 已启用，版本为 0.3.4。
-    - 也可通过管理接口 `GET /v0/management/plugins` 核对插件和版本。
-    - 有效 WorkBuddy 凭据启用后，`/v1/models` 应列出 `deepseek-v4.1-flash`。发一次短流式请求确认实答。
+### 方式 C：本地源码编译
 
-任何一项不符就回滚：停 CPA，把备份的旧 DLL 改回 `workbuddy.dll`，再启动。
-
-### C. 官方商店（可选）
-
-把根 [`registry.json`](registry.json) 的 `plugins` 数组里那条 workbuddy 条目追加到
-[CLIProxyAPI-Plugins-Store/registry.json](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) 提 PR；合并后无需自配 `store-sources`。条目中的 `repository` 必须是 `https://github.com/p2109220548-ctrl/workbuddy-cli-proxy`，不带结尾斜杠，也不带 `.git`。
-
-### D. 本地编译
-
-构建需要 Go 1.26+ 和匹配目标架构的 C 工具链。加载需要支持原生插件的 CPA。以下命令在 Bash 中执行。
+构建需要 **Go 1.26+**、对应平台 C 编译器与 `CGO_ENABLED=1`。
 
 ```bash
 git clone https://github.com/p2109220548-ctrl/workbuddy-cli-proxy.git
 cd workbuddy-cli-proxy
 
-# 当前平台
+# 编译当前平台动态库
 make build
-# → dist/workbuddy.so | .dylib | .dll
 
-# 指定平台并打成商店兼容 zip
+# 打包指定平台商店兼容 zip
 make package VERSION=0.3.4 GOOS=windows GOARCH=amd64
 ```
 
-也可手写：
+也可直接传参编译指定架构：
 
 ```bash
 CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
-  go build -buildmode=c-shared -ldflags "-s -w -X main.pluginVersion=0.3.4" \
+  go build -trimpath -buildmode=c-shared -ldflags "-s -w -X main.pluginVersion=0.3.4" \
   -o workbuddy.dll .
 ```
 
-把产物放到 CPA 的 `plugins/`（或 `plugins/<goos>/<goarch>/`），启用配置后重启，日志出现 `plugin loaded ... plugin_id=workbuddy` 即成功。
+### 版本号核对
 
-## 凭据
+| 位置 | 对应对象 | 更新时机 |
+| :--- | :--- | :--- |
+| `main` 分支 | 源码与文档 | 每次推送代码提交 |
+| GitHub Release | 多平台 ZIP 与校验文件 | 推送 `v*` 标签并完成 Actions 构建 |
+| 本机 `plugins\workbuddy.dll` | CPA 实际加载模块 | 替换文件并重启 CPA 进程 |
 
-### 1. 扫码 / OAuth（面板登录）
+## 凭据配置
 
-CPA 管理界面添加 workbuddy 凭据 → 扫码登录 CodeBuddy。登录后由宿主持久化（形态与 `workbuddy.json` 兼容）。
+### 1. 面板 OAuth 扫码登录
 
-### 2. 管理页 / API 添加 API Key（推荐）
+访问 `http://127.0.0.1:8317/management.html`，输入 `secret-key` 登录后选择 `workbuddy` 扫码授权。
 
-CPA 自带的 OAuth「回调 URL / 授权码」框 **不能** 用来贴 Key：宿主接口 `/v0/management/oauth-callback` 要求 `state` + `code`，面板常把内容塞进 `redirect_url` 且不带 `state`，请求在进插件前就被拒（`state is required`）。扫码登录不受影响。
+### 2. 专属页面或 HTTP 接口添加 API Key
 
-#### 管理菜单
+CPA 自带 OAuth 框的回调校验要求携带 `state`，纯 Key 内容会被拦截。因此需改用插件提供的专属页面或接口。
 
-加载插件后，管理端会出现 **WorkBuddy API Key**（资源路径）：
-
-```text
-https://<cpa-host>/v0/resource/plugins/workbuddy/api-key
-```
-
-填写 Management Token + CodeBuddy API Key 即可保存。
-
-#### HTTP API（需 management Bearer）
+- **管理页入口**：`http://127.0.0.1:8317/v0/resource/plugins/workbuddy/api-key`
+- **提交内容**：填入 `secret-key` 与 CodeBuddy 控制台申请的 API Key 即可保存。
 
 ```bash
-curl -X POST 'https://<cpa-host>/v0/management/workbuddy/api-key' \
+curl -X POST 'http://127.0.0.1:8317/v0/management/workbuddy/api-key' \
   -H 'Authorization: Bearer <management-key>' \
   -H 'Content-Type: application/json' \
   -d '{"api_key":"YOUR_CODEBUDDY_API_KEY","user_id":"anonymous","prefix":"wb","proxy_url":"http://127.0.0.1:7890","priority":100}'
 ```
 
-成功返回 `{"status":"ok","fileName":"workbuddy-key-....json",...}`，凭据经 `host.auth.save` 写入 CPA auth 目录。
+### 3. 手工放置 auth JSON 文件
 
-### 3. 上传 auth JSON 文件
-
-把 CodeBuddy 控制台的 API Key 写成 JSON，作为 CPA auth 文件上传 / 放入 auth 目录：
+也可在 `auths\` 目录写入凭据文件，字段与下面示例一致。
 
 ```json
 {
@@ -190,184 +210,129 @@ curl -X POST 'https://<cpa-host>/v0/management/workbuddy/api-key' \
 }
 ```
 
-示例文件：[`examples/workbuddy-api-key.json`](examples/workbuddy-api-key.json)。
+API Key 模式不触发 token 刷新，请求自动附带 `Authorization: Bearer` 与 `X-API-Key`。
 
-也支持简写字段 `apiKey`。API Key 模式不会走 token refresh；请求头会带 `Authorization: Bearer <key>` 与 `X-API-Key`。
-
-可选字段：`enterprise_id` / `endpoint`（当前仍默认上游 `copilot.tencent.com`）。
-
-### CPA 标准凭据字段
-
-与 CPA 面板 / synthesizer 一致，写在 auth JSON **根级**：
+### 根级字段与别名过滤
 
 | 字段 | 作用 |
-|------|------|
-| `prefix` | 模型前缀（单段，无 `/`）→ `AuthData.Prefix` |
-| `proxy_url` | 该凭据出站 HTTP 代理 → `AuthData.ProxyURL`，插件请求会走此代理 |
-| `priority` | 调度优先级（int / 数字字符串）→ `Attributes["priority"]` + metadata |
-| `disabled` | `true` 时 CPA **注销该凭据的模型绑定**，插件 execute 也拒绝 |
-| `excluded_models` / `excluded-models` | 对该凭据隐藏的上游模型 id 列表（与 `oauth-excluded-models` 同类） |
-| `model_aliases` / `model-aliases` | CPA OAuth 模型别名：`[{"name":"上游id","alias":"客户端名","force-mapping":false}]` |
+| :--- | :--- |
+| `prefix` | 为该凭据下的模型名添加路由前缀，单段且不含斜杠 |
+| `proxy_url` | 指定该凭据出站 HTTP 代理地址 |
+| `priority` | 调度优先级数值，越大越优先 |
+| `disabled` | 设为 `true` 时注销该凭据的模型绑定并拒绝执行 |
+| `excluded_models` | 隐藏指定上游模型 ID |
+| `model_aliases` | 自定义模型别名映射列表 |
 
-OAuth 扫码结果默认不带这些；可在 CPA 面板 PATCH 凭据，或直接编辑 auth 文件后重新加载。Refresh 时会从 host metadata/attributes **保留**已设置的值。
+客户端传入别名或前缀时，插件在转发前还原真实模型 ID，避免上游返回 `11102`。
 
-#### 为何「禁用了还能拉模型」？
+## 客户端接入示例
 
-旧版 workbuddy 用 **`model.static` 与 `ExecutorModelScopeBoth`**，模型挂在 **插件静态表** 上，不跟单条凭据走。CPA 禁用凭据时只 `UnregisterClient(auth.ID)`，**静态插件模型仍在**。
+CPA 默认监听 `127.0.0.1:8317`，同一网关同时对外暴露 OpenAI 与 Anthropic 两种端点。
 
-现已改为：
+| 协议类型 | Base URL | 鉴权请求头 |
+| :--- | :--- | :--- |
+| OpenAI 兼容 | `http://127.0.0.1:8317/v1` | `Authorization: Bearer <api-key>` |
+| Anthropic 兼容 | `http://127.0.0.1:8317` | `x-api-key: <api-key>` |
 
-- `ExecutorModelScope = oauth`（仅凭据绑定模型）
-- `model.static` 返回空列表
-- `model.for_auth` 在凭据 `disabled` 时返回空；有活跃凭据时返回模型列表
-
-因此：**所有 workbuddy 凭据都禁用 / 无凭据 → `/v1/models` 不应再出现 workbuddy 模型**；至少一条启用凭据 → 正常列出。
-
-#### 模型别名 / 排除（可用 CPA 能力）
-
-1. **全局**（`config.yaml`，CPA 原生）：
-
-```yaml
-oauth-model-alias:
-  workbuddy:
-    - name: hy3-preview-agent   # 上游真实 id
-      alias: hy3                # 客户端请求名
-      force-mapping: false
-oauth-excluded-models:
-  workbuddy:
-    - minimax-m3-pay
-```
-
-2. **单凭据**（auth JSON / 管理页 / 面板字段）：
-
-```json
-{
-  "type": "workbuddy",
-  "auth_type": "api_key",
-  "api_key": "...",
-  "excluded_models": ["minimax-m3-pay"],
-  "model_aliases": [
-    {"name": "hy3-preview-agent", "alias": "hy3", "force-mapping": false}
-  ]
-}
-```
-
-插件会把这些写进 `Metadata` + `Attributes`，供 CPA 注册模型与路由时使用；execute 侧对 `excluded_models` 再做一次拒绝。
-
-**注意（别名 / 前缀请求）**：客户端可用 `WorkBuddy/hy3`、`wb/hy3` 或别名 id。CPA 会在 `ExecutorRequest.Model` 上解析前缀/别名，但同为 chat-completions 时**不会**改写请求体里的 `model`。本插件在转发前会把 body 的 `model` 写成上游真实 id（去前缀 + 反查 `model_aliases`），否则 CodeBuddy 会返回 `11102 model […] service info not found`。
-
-## 使用
-
-CPA 默认端口 `8317`，客户端 API key 见 `config.yaml` 的 `api-keys`。
-
-| 协议 | Base URL |
-|------|----------|
-| OpenAI | `http://<host>:8317/v1` |
-| Anthropic | `http://<host>:8317`（不带 `/v1`，走 `x-api-key`） |
+### 接入 Claude Code
 
 ```bash
-# Claude Code
-export ANTHROPIC_BASE_URL=http://localhost:8317
+export ANTHROPIC_BASE_URL=http://127.0.0.1:8317
 export ANTHROPIC_API_KEY=<api-key>
-export ANTHROPIC_MODEL=hy3-preview-agent
+export ANTHROPIC_MODEL=deepseek-v4.1-flash(max)
 claude
 ```
 
+CodeBuddy 会拦截 Claude Code 的两条固定系统句。插件在转发前做最小词组改写，确保对话正常通过。
+
+### OpenAI 协议流式调用
+
 ```bash
-curl http://localhost:8317/v1/chat/completions \
-  -H "Authorization: Bearer <api-key>" -H "Content-Type: application/json" \
-  -d '{"model":"hy3-preview-agent","messages":[{"role":"user","content":"你好"}],"stream":true}'
+curl http://127.0.0.1:8317/v1/chat/completions \
+  -H "Authorization: Bearer <api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"deepseek-v4.1-flash","messages":[{"role":"user","content":"你好"}],"stream":true}'
 ```
 
-流式 / 非流式都支持；非流式会在内部转成上游流式再聚合（CodeBuddy 上游 `code 11101` 拒绝非流式）。
+CodeBuddy 上游只接受流式请求，非流式请求会被拒绝并返回 `11101`。客户端发非流式请求时，插件会在内部转流式再聚合返回。
 
-## Claude Code 兼容性
+## 思考模式控制
 
-腾讯 CodeBuddy 的内容审核把 Claude Code 的两句固定 system 模板逐字加进了黑名单，命中即回「敏感内容」拒答：
+以下 6 款模型支持在请求体中传 `reasoning_effort`，或直接在模型名末尾拼接括号后缀。
 
-- `You are Claude Code, Anthropic's official CLI for Claude.`（身份句）
-- `Main branch (you will usually use this for PRs)`（git 注入句）
+| 模型 ID | 支持档位 | 特殊说明 |
+| :--- | :--- | :--- |
+| `deepseek-v4.1-flash` | `none` · `low` · `high` · `max` | 唯一支持用 `none` 显式关闭思考的模型 |
+| `glm-5.3` | `low` · `high` · `max` | 未指定时沿用上游默认档位 |
+| `glm-5.3-flash` | `low` · `high` · `max` | 未指定 `none` 时按默认处理 |
+| `kimi-k2.8-preview` | `low` · `high` · `max` | 未指定时沿用上游默认档位 |
+| `glm-5.2` | `high` · `xhigh` | 仅开放高思考档位 |
+| `minimax-m3.1-flash` | `low` · `medium` · `high` · `xhigh` · `max` | 五档精细调节 |
 
-任何一字改动都绕过（精确匹配）。workbuddy 转发前会自动做最小改写（`CLI`→`CLI tool`、`Main branch`→`Default branch`）。若上游再加封禁句，改 `sanitizeBlockedTemplates`。
-
-## 思考模式
-
-`reasoning_effort` 可写在 OpenAI 请求体里，也可写成 CPA 模型名后缀。表中的档位均经 CodeBuddy 转发接口实测。
-
-| 模型 | 可选 `reasoning_effort` |
-|------|------------------------|
-| `deepseek-v4.1-flash` | `none` / `low` / `high` / `max` |
-| `glm-5.3` | `low` / `high` / `max` |
-| `glm-5.3-flash` | `low` / `high` / `max` |
-| `kimi-k2.8-preview` | `low` / `high` / `max` |
-| `glm-5.2` | `high` / `xhigh` |
-| `minimax-m3.1-flash` | `low` / `medium` / `high` / `xhigh` / `max` |
-
-只有 `deepseek-v4.1-flash` 声明可关闭思考：小样本下 `none` 无思考内容。`glm-5.3-flash` 的 `none` 样本仍有思考内容，因此不声明关闭。未显式设置档位时，表中模型沿用上游默认。
-
-模型名后缀优先于请求体的 `reasoning_effort`。
+模型名后缀优先级高于请求体参数。传入表中未列出的档位会返回 HTTP `400` 与 `unsupported_reasoning_effort`。
 
 ```bash
-# OpenAI 请求体
-curl http://localhost:8317/v1/chat/completions \
-  -H "Authorization: Bearer <api-key>" -H "Content-Type: application/json" \
-  -d '{"model":"deepseek-v4.1-flash","messages":[{"role":"user","content":"你好"}],"reasoning_effort":"max"}'
-
-# CPA 模型名后缀
-curl http://localhost:8317/v1/chat/completions \
-  -H "Authorization: Bearer <api-key>" -H "Content-Type: application/json" \
+# 写法一：在模型名直接附带档位后缀
+curl http://127.0.0.1:8317/v1/chat/completions \
+  -H "Authorization: Bearer <api-key>" \
+  -H "Content-Type: application/json" \
   -d '{"model":"deepseek-v4.1-flash(max)","messages":[{"role":"user","content":"你好"}]}'
+
+# 写法二：通过请求体参数传入
+curl http://127.0.0.1:8317/v1/chat/completions \
+  -H "Authorization: Bearer <api-key>" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"deepseek-v4.1-flash","messages":[{"role":"user","content":"你好"}],"reasoning_effort":"none"}'
 ```
 
-hy3 系列沿用插件原有的 `reasoning_effort=high` 行为。流式思考内容通过 `delta.reasoning_content` 返回。
+## 流式与 429 轮换
 
-组合能否使用受账号权限影响。短请求成功只说明上游接受了该选项，不能据此判断思考深度，输出 token 数也不适合作为深度依据。
+- **异步真流式**：先连上上游再进入输出泵，边读边通过 `host.stream.emit` 逐字推回客户端。
+- **状态码透传**：遇到上游 `429` 或 CodeBuddy `14018` 额度耗尽时，透传 `http_status: 429`。
+- **冷却自动切号**：多条可用凭据并行时，插件附加约 30 分钟冷却语义，触发 CPA 自动切换下一张凭据。
 
-## 流式
+## 常见问题速查
 
-真流式（async）：先连上上游再返回；边读上游边通过 `host.stream.emit` 推给 CPA。连上游时的 4xx/429 会作为 execute_stream 错误返回（带 `http_status`），便于 CPA 冷却/轮换凭据。
+下表只做索引，具体处理见对应小节。
 
-## 额度 / 429 与多凭据轮换
+| 现象 | 处理位置 |
+| :--- | :--- |
+| 商店列表没有 WorkBuddy | 方式 A 的 `store-sources` 配置 |
+| `/v1/models` 缺少模型 | 凭据配置的启用状态 |
+| 上游返回 `11101` | OpenAI 协议流式调用 |
+| 上游返回 `11102` | 根级字段与别名过滤 |
+| 档位返回 HTTP `400` | 思考模式控制的档位表 |
+| 触发 `429` 或 `14018` | 流式与 429 轮换 |
 
-CPA 宿主本身支持 401/402/429 后冷却并换下一张 workbuddy 凭据，但**依赖插件把 HTTP 状态码带回去**。本插件会：
+## 发布与商店收录
 
-- 把上游 `429`（含 CodeBuddy `14018` /「额度已用尽」）写成 RPC error envelope 的 `http_status: 429`
-- 额度耗尽时附带约 30 分钟 `Retry-After` 语义，避免同一凭据被连打
-- 有多条启用中的 workbuddy 凭据时，CPA 会冷却当前凭据并尝试其它凭据
+| 入口 | 说明 |
+| :--- | :--- |
+| [最新发布页][rel-latest] | 最新正式版 ZIP 与 `checksums.txt` |
+| [v0.3.4 发布页][rel-v034] | 22 模型与 6 款思考档位的正式版 |
 
-若只有一条凭据且额度用尽，仍会返回 429；充值后冷却到期或重启后可再试。也可在面板里临时 `disabled: true` 那条凭据。
+发版流程如下：
 
-## 发布 / 插件商店
-
-面向维护者。发一次版本走完这四步：
-
-1. 为已验收提交创建未使用的版本标签，再推送标签。
-2. GitHub Actions（`.github/workflows/build.yml`）构建多平台 zip + `checksums.txt` 并创建 Release
-3. 首次进官方商店时，把根 [`registry.json`](registry.json) 的 `plugins` 数组里那条 workbuddy 条目追加到 [CLIProxyAPI-Plugins-Store](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) 的 `registry.json` 提 PR
-4. 之后只需打新 tag，商店读 latest release，不用每次改 registry
-
-根 `registry.json` 同时是私有 `store-sources` 的入口，其中 `version` 只是显示兜底值，安装资产取自 GitHub Latest Release。
-
-Release 资产由 Actions 产出：
-
-- `workbuddy_<version>_<goos>_<goarch>.zip`（zip **根目录只有** `workbuddy.so` / `.dylib` / `.dll`）
-- `checksums.txt`（sha256sum 格式）
-
-规范摘要：
-
-| 项 | 要求 |
-|----|------|
-| 插件 ID | `workbuddy`（与文件名 / zip 内库名一致） |
-| Release tag | `v<version>`，本次为 `v0.3.4` |
-| 资产名 | `workbuddy_<version>_<goos>_<goarch>.zip`，如 `workbuddy_0.3.4_windows_amd64.zip` |
-| zip 内容 | 根目录仅 `workbuddy.so` / `.dylib` / `.dll` |
-| 校验 | `checksums.txt`（sha256sum 格式） |
-| 商店 `repository` | `https://github.com/p2109220548-ctrl/workbuddy-cli-proxy` |
+1. 推送 `v<version>` 标签，引发 CI 生成五平台资产与 `checksums.txt`。
+2. 首次收录时，把 `registry.json` 条目提 PR 至 [官方商店仓库][cpa-store]。
+3. 后续更新只需推送新标签，商店自动读取 Latest Release。
 
 ## 配套工作流
 
-若需以 `deepseek-v4.1-flash(max)` 为主驱动，把 CPA 反代优先路由与无头 CodeBuddy CLI 自动兜底接入子代理编排与 ISO 周留痕，可搭配 [deepseek-agent-workflow](https://github.com/p2109220548-ctrl/deepseek-agent-workflow)。
+若需以 `deepseek-v4.1-flash(max)` 驱动子代理编排并保留无头 CLI 兜底，可搭配 [deepseek-agent-workflow][ds-wf]。
+
+## 致谢
+
+感谢 Sliverkiss 提出原始插件设计，感谢 lovingfish 完成 Go clean-room 实现并维护上游源插件。
 
 ## License
 
-MIT。
+以 MIT 许可证发布，允许商用与二次分发，保留版权声明即可。
+
+[cpa]: https://github.com/router-for-me/CLIProxyAPI
+[cpa-rel]: https://github.com/router-for-me/CLIProxyAPI/releases
+[easy-cpa]: https://github.com/router-for-me/EasyCLIProxyAPI
+[cpa-store]: https://github.com/router-for-me/CLIProxyAPI-Plugins-Store
+[rel-latest]: https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/latest
+[rel-v034]: https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.4
+[ds-wf]: https://github.com/p2109220548-ctrl/deepseek-agent-workflow
