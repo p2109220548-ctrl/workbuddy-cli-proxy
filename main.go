@@ -80,8 +80,8 @@ import (
 
 // pluginVersion is injected at link time for release builds:
 //
-//	-ldflags "-X main.pluginVersion=0.3.4"
-var pluginVersion = "0.3.4"
+//	-ldflags "-X main.pluginVersion=0.3.5"
+var pluginVersion = "0.3.5"
 
 const (
 	providerName   = "workbuddy"
@@ -262,6 +262,10 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 		return handleExecExecute(request)
 	case pluginabi.MethodExecutorExecuteStream:
 		return handleExecStream(request)
+	case pluginabi.MethodExecutorCountTokens:
+		return handleCountTokens(request)
+	case pluginabi.MethodResponseNormalizeAfter:
+		return normalizeCountTokensResponse(request)
 	case pluginabi.MethodManagementRegister:
 		return okEnvelope(wbManagementRegistration())
 	case pluginabi.MethodManagementHandle:
@@ -337,6 +341,7 @@ type registrationCapability struct {
 	ExecutorModelScope    pluginapi.ExecutorModelScope `json:"executor_model_scope"`
 	ExecutorInputFormats  []string                     `json:"executor_input_formats,omitempty"`
 	ExecutorOutputFormats []string                     `json:"executor_output_formats,omitempty"`
+	ResponseAfterTranslator bool                       `json:"response_after_translator,omitempty"`
 	ManagementAPI         bool                         `json:"management_api"`
 }
 
@@ -362,6 +367,7 @@ func wbRegistration() registration {
 			ExecutorModelScope:    pluginapi.ExecutorModelScopeOAuth,
 			ExecutorInputFormats:  []string{"chat-completions"},
 			ExecutorOutputFormats: []string{"chat-completions"},
+			ResponseAfterTranslator: true,
 			ManagementAPI:         true,
 		},
 	}
@@ -386,6 +392,7 @@ func wbModels() []pluginapi.ModelInfo {
 		{"kimi-k3", "Kimi K3", 1048576},
 		{"minimax-m3-pay", "MiniMax M3", 204800},
 		{"minimax-m3.1-flash", "MiniMax M3.1 Flash", 1000000},
+		{"minimax-m4", "MiniMax M4", 1000000},
 		{"minimax-m2.7", "MiniMax M2.7", 204800},
 		{"hy3", "Hy3", 262144},
 		{"hy3-preview", "Hy3 Preview", 262144},

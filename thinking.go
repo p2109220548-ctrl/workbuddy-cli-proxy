@@ -22,6 +22,7 @@ var workBuddyThinkingProfiles = map[string]thinkingProfile{
 	"glm-5.2":             {levels: []string{"high", "xhigh"}},
 	"kimi-k2.8-preview":   {levels: []string{"low", "high", "max"}},
 	"minimax-m3.1-flash":  {levels: []string{"low", "medium", "high", "xhigh", "max"}},
+	"minimax-m4":          {levels: []string{"high", "max"}},
 }
 
 func modelThinkingSupport(model string) *pluginapi.ThinkingSupport {

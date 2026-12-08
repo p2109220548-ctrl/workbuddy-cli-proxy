@@ -4,9 +4,9 @@
     {
       "id": "workbuddy",
       "name": "WorkBuddy (CodeBuddy)",
-      "description": "Wraps Tencent CodeBuddy (copilot.tencent.com) as a CLIProxyAPI provider. Supports OAuth and API-key credentials, 22 model IDs, selectable reasoning effort for supported models, and asynchronous streaming.",
+      "description": "Wraps Tencent CodeBuddy (copilot.tencent.com) as a CLIProxyAPI provider. Supports OAuth and API-key credentials, 23 model IDs, selectable reasoning effort for supported models, and asynchronous streaming.",
       "author": "p2109220548-ctrl",
-      "version": "0.3.4",
+      "version": "0.3.5",
       "repository": "https://github.com/p2109220548-ctrl/workbuddy-cli-proxy",
       "homepage": "https://github.com/p2109220548-ctrl/workbuddy-cli-proxy",
       "license": "MIT",
@@ -16,7 +16,7 @@
         "WorkBuddy",
         "Claude"
       ],
-      "notes": "Adds MiniMax M2.7 and MiniMax M3.1 Flash, and makes reasoning effort selectable for six models. Windows x64 verified with CLIProxyAPI v8.0.15 and v8.1.10."
+      "notes": "Adds local input token counting and MiniMax M4 with High and Max reasoning effort."
     }
   ]
 }

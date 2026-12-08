@@ -34,6 +34,13 @@ func TestModelThinkingSelection(t *testing.T) {
 			wantModel: "deepseek-v4.1-flash", wantEffort: "max",
 		},
 		{
+			name:       "MiniMax M4 forwards selected Max effort",
+			hostModel:  "minimax-m4(max)",
+			payload:    `{"model":"minimax-m4","reasoning_effort":"high","stream":true}`,
+			wantModel:  "minimax-m4",
+			wantEffort: "max",
+		},
+		{
 			name:      "use original model after host translation",
 			hostModel: "deepseek-v4.1-flash",
 			payload:   `{"model":"deepseek-v4.1-flash","stream":true}`,
@@ -117,11 +124,15 @@ func TestWorkBuddyCatalogAdvertisesVerifiedChoices(t *testing.T) {
 			!slices.Equal(model.Thinking.Levels, []string{"low", "medium", "high", "xhigh", "max"})) {
 			t.Fatal("MiniMax M3.1 Flash thinking choices are incomplete")
 		}
+		if model.ID == "minimax-m4" && (model.ContextLength != 1000000 || model.Thinking == nil ||
+			model.Thinking.ZeroAllowed || !slices.Equal(model.Thinking.Levels, []string{"high", "max"})) {
+			t.Fatal("MiniMax M4 context length or thinking choices differ from the catalog")
+		}
 		if model.ID == "glm-5.3-flash" && (model.Thinking == nil || model.Thinking.ZeroAllowed) {
 			t.Fatal("GLM-5.3 Flash must advertise only supported named levels")
 		}
 	}
-	if !deepSeekSeen || !ids["minimax-m2.7"] || !ids["minimax-m3.1-flash"] || !ids["hy3-preview-agent"] {
+	if !deepSeekSeen || !ids["minimax-m2.7"] || !ids["minimax-m3.1-flash"] || !ids["minimax-m4"] || !ids["hy3-preview-agent"] {
 		t.Fatal("verified thinking profile, new model, or legacy ID missing")
 	}
 }
