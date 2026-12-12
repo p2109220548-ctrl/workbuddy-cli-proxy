@@ -80,8 +80,8 @@ import (
 
 // pluginVersion is injected at link time for release builds:
 //
-//	-ldflags "-X main.pluginVersion=0.3.5"
-var pluginVersion = "0.3.5"
+//	-ldflags "-X main.pluginVersion=0.3.6"
+var pluginVersion = "0.3.6"
 
 const (
 	providerName   = "workbuddy"
@@ -96,10 +96,13 @@ const (
 	endpointLoginAcct    = upstreamBase + "/v2/plugin/login/account?state="
 	endpointAuthToken    = upstreamBase + "/v2/plugin/auth/token?state="
 	endpointTokenRefresh = upstreamBase + "/v2/plugin/auth/token/refresh"
-	endpointChat         = upstreamBase + "/v2/chat/completions"
 
 	loginTTL = 5 * time.Minute
 )
+
+// endpointChat is a variable so tests can point the plugin at an httptest
+// upstream; production always uses the CodeBuddy chat endpoint.
+var endpointChat = upstreamBase + "/v2/chat/completions"
 
 // loginCtx holds the cookie-affined HTTP client for one in-flight login flow.
 // CodeBuddy associates the browser login with the state issued at auth/state,
@@ -1697,6 +1700,11 @@ func handleExecExecute(raw []byte) ([]byte, error) {
 		return nil, err
 	}
 	body = rewriteSystemForUpstream(body)
+	// CodeBuddy only accepts text/image_url content parts; anything else
+	// (Anthropic document -> OpenAI file, audio, ...) is rejected with
+	// 11101 and poisons every replay of the session. Degrade here.
+	body, normStats := sanitizeRequestForUpstream(body)
+	logContentNormalization(normStats)
 	if err := ensureModelAllowed(body, sa); err != nil {
 		return nil, err
 	}
@@ -1753,6 +1761,10 @@ func handleExecStream(raw []byte) ([]byte, error) {
 		return nil, err
 	}
 	body = rewriteSystemForUpstream(body)
+	// Same allowlist as execute: stream requests replay history too, so a
+	// single PDF block would 400 every later turn of the session.
+	body, normStats := sanitizeRequestForUpstream(body)
+	logContentNormalization(normStats)
 	if err := ensureModelAllowed(body, sa); err != nil {
 		return nil, err
 	}

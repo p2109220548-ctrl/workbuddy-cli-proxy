@@ -11,6 +11,7 @@ Module: `github.com/p2109220548-ctrl/workbuddy-cli-proxy` · Plugin ID: **`workb
 | Path | Role |
 |------|------|
 | `main.go` | Entire plugin: C ABI, auth (oauth + api_key), models, execute/stream, rewrites |
+| `content_normalize.go` | Upstream content-part allowlist (`file`/`document`/unknown → text) |
 | `go.mod` / `go.sum` | Module + CPA SDK pin |
 | `Makefile` | Local `build` / `package` (store-compatible zip) |
 | `.github/workflows/build.yml` | Multi-arch CGO build + GitHub Release |
@@ -83,16 +84,17 @@ API key management page (`/v0/resource/plugins/workbuddy/api-key`) supports ligh
 ## Gotchas (do not “simplify” away)
 
 1. **Claude Code blocklist** — `sanitizeBlockedTemplates` (`CLI`→`CLI tool`, `Main branch`→`Default branch`).
-2. **hy3 thinking** — bare / hy3-family model → force `reasoning_effort=high`. The verified model-specific choices in `thinking.go` apply to the other supported models. A valid named suffix overrides an existing body effort.
-3. **Model id for upstream** — CPA resolves prefix/alias into `ExecutorRequest.Model` but does **not** rewrite payload `model` when formats already match chat-completions. Always run `rewriteModelForUpstream` before send (strip `prefix/` / `WorkBuddy/`, reverse `model_aliases`), else CodeBuddy returns `11102 model … service info not found`.
-4. **Streaming** — true streaming via host emit; emit failure stops pump. For async stream, open upstream **before** returning so 4xx/429 become execute_stream errors (not mid-stream emit).
-5. **Upstream errors / cooldown** — return `statusError` with `HTTPStatus` and put `http_status` on the RPC error envelope. CPA `MarkResult` only cools / rotates on 401/402/403/404/429 when status is present; plain `fmt.Errorf("upstream 429:…")` does nothing. CodeBuddy quota exhausted (`14018` / `额度已用尽`) → 429 + ~30m `RetryAfter`.
-6. **SSE framing** — `clientNeedsSSEFrame` for non-`/v1/chat/completions` paths.
-7. **Login cookies** — one jar per login `state` (`loginCtx`).
-8. **Chunk cleanup** — `cleanChunkJSON` drops empty delta fields.
-9. **Credentials** — never log/commit `workbuddy.json` or API keys.
-10. **Store packaging** — zip must contain **only** `workbuddy.<ext>` at root; asset name `workbuddy_<ver>_<goos>_<goarch>.zip`.
-11. **API key vs OAuth** — do not send refresh headers for api_key mode; do not require `accessToken` when `api_key` is set.
+2. **Content-part allowlist** — CodeBuddy accepts only `text` and `image_url`. `sanitizeRequestForUpstream` (`content_normalize.go`) runs on both execute paths and must stay the only place that rewrites `messages[*].content`: `file`/`input_file`/`document` become text (textual media decoded, PDF/opaque → explicit `[document omitted: …]` placeholder), `thinking` moves to `reasoning_content`, unknown types become `[<type> block omitted]`. Never forward `type: "file"` — it yields `HTTP 400 code 11101` on every replay of that session.
+3. **hy3 thinking** — bare / hy3-family model → force `reasoning_effort=high`. The verified model-specific choices in `thinking.go` apply to the other supported models. A valid named suffix overrides an existing body effort.
+4. **Model id for upstream** — CPA resolves prefix/alias into `ExecutorRequest.Model` but does **not** rewrite payload `model` when formats already match chat-completions. Always run `rewriteModelForUpstream` before send (strip `prefix/` / `WorkBuddy/`, reverse `model_aliases`), else CodeBuddy returns `11102 model … service info not found`.
+5. **Streaming** — true streaming via host emit; emit failure stops pump. For async stream, open upstream **before** returning so 4xx/429 become execute_stream errors (not mid-stream emit).
+6. **Upstream errors / cooldown** — return `statusError` with `HTTPStatus` and put `http_status` on the RPC error envelope. CPA `MarkResult` only cools / rotates on 401/402/403/404/429 when status is present; plain `fmt.Errorf("upstream 429:…")` does nothing. CodeBuddy quota exhausted (`14018` / `额度已用尽`) → 429 + ~30m `RetryAfter`.
+7. **SSE framing** — `clientNeedsSSEFrame` for non-`/v1/chat/completions` paths.
+8. **Login cookies** — one jar per login `state` (`loginCtx`).
+9. **Chunk cleanup** — `cleanChunkJSON` drops empty delta fields.
+10. **Credentials** — never log/commit `workbuddy.json` or API keys.
+11. **Store packaging** — zip must contain **only** `workbuddy.<ext>` at root; asset name `workbuddy_<ver>_<goos>_<goarch>.zip`.
+12. **API key vs OAuth** — do not send refresh headers for api_key mode; do not require `accessToken` when `api_key` is set.
 
 ## Conventions
 

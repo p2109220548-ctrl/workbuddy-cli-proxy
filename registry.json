@@ -6,7 +6,7 @@
       "name": "WorkBuddy (CodeBuddy)",
       "description": "Wraps Tencent CodeBuddy (copilot.tencent.com) as a CLIProxyAPI provider. Supports OAuth and API-key credentials, 23 model IDs, selectable reasoning effort for supported models, and asynchronous streaming.",
       "author": "p2109220548-ctrl",
-      "version": "0.3.5",
+      "version": "0.3.6",
       "repository": "https://github.com/p2109220548-ctrl/workbuddy-cli-proxy",
       "homepage": "https://github.com/p2109220548-ctrl/workbuddy-cli-proxy",
       "license": "MIT",
@@ -16,7 +16,7 @@
         "WorkBuddy",
         "Claude"
       ],
-      "notes": "Adds local input token counting and MiniMax M4 with High and Max reasoning effort."
+      "notes": "Degrades Anthropic document/PDF and other unsupported content parts to text so CodeBuddy no longer returns 11101 for file blocks."
     }
   ]
 }
