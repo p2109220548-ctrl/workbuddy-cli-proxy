@@ -60,6 +60,7 @@ import "C"
 import (
 	"bufio"
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -81,7 +82,7 @@ import (
 // pluginVersion is injected at link time for release builds:
 //
 //	-ldflags "-X main.pluginVersion=0.3.6"
-var pluginVersion = "0.3.7"
+var pluginVersion = "0.3.8"
 
 const (
 	providerName   = "workbuddy"
@@ -92,17 +93,19 @@ const (
 	clientUA       = "CLI/2.63.2 CodeBuddy/2.63.2"
 	originReferer  = "https://www.codebuddy.cn"
 
-	endpointAuthState    = upstreamBase + "/v2/plugin/auth/state?platform=CLI"
-	endpointLoginAcct    = upstreamBase + "/v2/plugin/login/account?state="
-	endpointAuthToken    = upstreamBase + "/v2/plugin/auth/token?state="
-	endpointTokenRefresh = upstreamBase + "/v2/plugin/auth/token/refresh"
+	endpointAuthState = upstreamBase + "/v2/plugin/auth/state?platform=CLI"
 
 	loginTTL = 5 * time.Minute
 )
 
-// endpointChat is a variable so tests can point the plugin at an httptest
-// upstream; production always uses the CodeBuddy chat endpoint.
-var endpointChat = upstreamBase + "/v2/chat/completions"
+// Endpoint variables allow tests to point the plugin at an httptest upstream;
+// production always uses the CodeBuddy endpoints.
+var (
+	endpointChat         = upstreamBase + "/v2/chat/completions"
+	endpointLoginAcct    = upstreamBase + "/v2/plugin/login/account?state="
+	endpointAuthToken    = upstreamBase + "/v2/plugin/auth/token?state="
+	endpointTokenRefresh = upstreamBase + "/v2/plugin/auth/token/refresh"
+)
 
 // loginCtx holds the cookie-affined HTTP client for one in-flight login flow.
 // CodeBuddy associates the browser login with the state issued at auth/state,
@@ -926,10 +929,75 @@ func (sa *storedAuth) authID() string {
 		sum := fmt.Sprintf("%x", shortHash(sa.resolvedAPIKey()))
 		return providerName + "-key-" + sum
 	}
-	if sa.Account.UID != "" {
-		return providerName + "-" + sa.Account.UID
+	if uid := sanitizeAuthFileSegment(sa.Account.UID); uid != "" {
+		return providerName + "-" + uid
 	}
 	return providerName
+}
+
+func sanitizeAuthFileSegment(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	lastDash := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' {
+			b.WriteByte(c)
+			lastDash = false
+		} else if !lastDash {
+			b.WriteByte('-')
+			lastDash = true
+		}
+	}
+	return strings.Trim(b.String(), "-_.")
+}
+
+func extractJWTSubject(token string) string {
+	parts := strings.Split(strings.TrimSpace(token), ".")
+	if len(parts) < 2 || parts[1] == "" {
+		return ""
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return ""
+	}
+	var claims struct {
+		Sub string `json:"sub"`
+	}
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return ""
+	}
+	return strings.TrimSpace(claims.Sub)
+}
+
+func oauthLoginFileName(sa *storedAuth) string {
+	if sa == nil {
+		return authFileName
+	}
+	if id := sa.authID(); id != "" && id != providerName {
+		return id + ".json"
+	}
+	seed := strings.TrimSpace(sa.Auth.RefreshToken)
+	if seed == "" {
+		seed = strings.TrimSpace(sa.Auth.AccessToken)
+	}
+	if seed != "" {
+		return fmt.Sprintf("%s-%x.json", providerName, shortHash(seed))
+	}
+	return authFileName
+}
+
+// toRefreshAuthData clears FileName so the CPA host preserves the existing
+// credential filename (e.g. workbuddy-<uid>.json or a user-renamed JSON)
+// instead of rewriting every refreshed account back to workbuddy.json.
+func toRefreshAuthData(sa *storedAuth) pluginapi.AuthData {
+	data := toAuthData(sa, authFileName)
+	data.FileName = ""
+	return data
 }
 
 func shortHash(s string) []byte {
@@ -1399,6 +1467,9 @@ func handlePollLogin(raw []byte) ([]byte, error) {
 	if acctRaw, _, errAcct := doJSON(lc.client, http.MethodGet, endpointLoginAcct+state, acctHeaders, nil); errAcct == nil {
 		_ = json.Unmarshal(acctRaw, &acct)
 	}
+	if strings.TrimSpace(acct.UID) == "" {
+		acct.UID = extractJWTSubject(tok.AccessToken)
+	}
 
 	sa := &storedAuth{
 		Type:     providerName,
@@ -1420,7 +1491,7 @@ func handlePollLogin(raw []byte) ([]byte, error) {
 	_ = consumeOAuthCallbackFile(authDir, state)
 	return okEnvelope(pluginapi.AuthLoginPollResponse{
 		Status: pluginapi.AuthLoginStatusSuccess,
-		Auth:   toAuthData(sa, authFileName),
+		Auth:   toAuthData(sa, oauthLoginFileName(sa)),
 	})
 }
 
@@ -1637,7 +1708,7 @@ func handleRefreshAuth(raw []byte) ([]byte, error) {
 	// Disabled credentials still refresh storage so re-enable works, but stay Disabled.
 	// API keys do not rotate; return the same credential unchanged.
 	if sa.isAPIKey() {
-		return okEnvelope(pluginapi.AuthRefreshResponse{Auth: toAuthData(sa, authFileName)})
+		return okEnvelope(pluginapi.AuthRefreshResponse{Auth: toRefreshAuthData(sa)})
 	}
 	if sa.Auth.RefreshToken == "" {
 		return nil, fmt.Errorf("refresh: missing refreshToken")
@@ -1669,7 +1740,7 @@ func handleRefreshAuth(raw []byte) ([]byte, error) {
 		sa.Auth.Domain = tok.Domain
 	}
 	sa.Auth.ExpiresAt = time.Now().Add(time.Duration(tok.ExpiresIn) * time.Second).Unix()
-	return okEnvelope(pluginapi.AuthRefreshResponse{Auth: toAuthData(sa, authFileName)})
+	return okEnvelope(pluginapi.AuthRefreshResponse{Auth: toRefreshAuthData(sa)})
 }
 
 // -----------------------------------------------------------------------------

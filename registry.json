@@ -6,7 +6,7 @@
       "name": "WorkBuddy (CodeBuddy)",
       "description": "Wraps Tencent CodeBuddy (copilot.tencent.com) as a CLIProxyAPI provider. Supports OAuth and API-key credentials, 24 model IDs, selectable reasoning effort for supported models, and asynchronous streaming.",
       "author": "p2109220548-ctrl",
-      "version": "0.3.7",
+      "version": "0.3.8",
       "repository": "https://github.com/p2109220548-ctrl/workbuddy-cli-proxy",
       "homepage": "https://github.com/p2109220548-ctrl/workbuddy-cli-proxy",
       "license": "MIT",
@@ -16,7 +16,7 @@
         "WorkBuddy",
         "Claude"
       ],
-      "notes": "Adds kimi-k3.2-flash (1M context) with selectable low/medium/high/xhigh/max reasoning effort."
+      "notes": "Fixes multi-account overwrites: OAuth logins now save to unique per-account filenames and token refresh preserves existing filenames."
     }
   ]
 }
