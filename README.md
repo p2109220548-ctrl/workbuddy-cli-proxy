@@ -2,11 +2,11 @@
 
 把腾讯 **CodeBuddy** 封装为 [CLIProxyAPI][cpa] 插件（简称 CPA）。客户端用标准 OpenAI 或 Anthropic 协议即可调用 CodeBuddy 模型池。
 
-- **当前版本**：`v0.3.6`，插件 ID 为 `workbuddy`。
-- **模型规模**：内置 23 个模型 ID，其中 7 款支持可选思考档位。
-- **双模式鉴权**：支持面板 OAuth 扫码与 API Key 凭据，支持多账号 429 冷却轮换。
+- **当前版本**：`v0.3.8`，插件 ID 为 `workbuddy`。
+- **模型规模**：内置 24 个模型 ID，其中 8 款支持可选思考档位。
+- **双模式鉴权**：支持面板 OAuth 扫码与 API Key 凭据，支持多账号独立保存与 429 冷却轮换。
 - **客户端适配**：自动改写被上游审核拦截的 Claude Code 固定提示词，并支持真流式输出。
-- **宿主兼容**：v0.3.6 的 Windows x64 版已在 CPA `v8.0.15` 实测通过。
+- **宿主兼容**：v0.3.8 的 Windows x64 版已在隔离 CPA `v8.0.15` 验证通过（24 模型、多账号共存与刷新保名）。
 
 ```text
 客户端：Claude Code、Cursor、Cherry Studio、Python
@@ -23,6 +23,19 @@ workbuddy 插件：协议改写、别名还原、思考档位
     v
 腾讯 CodeBuddy 云端：copilot.tencent.com
 ```
+
+## v0.3.8 更新
+
+修复多账号凭据互相覆盖的问题，并在隔离 CPA `v8.0.15` 验证多账号共存与刷新保名。
+
+- **登录按账号隔离**：OAuth 扫码改为写 `workbuddy-<uid>.json`；缺失 `uid` 时回退 JWT `sub` 或短哈希。
+- **刷新保留原文件名**：`handleRefreshAuth` 两分支改为返回空 `FileName`，由 CPA 宿主沿用原有文件名。
+- **回归测试**：新增 `auth_filename_test.go`，覆盖双账号登录、兜底与刷新保名。
+
+## v0.3.7 更新
+
+- **新增模型**：上线 `kimi-k3.2-flash`（1M 上下文），支持 `low` / `medium` / `high` / `xhigh` / `max` 五档思考。
+- **边界与数量**：传入 `none` 返回 HTTP `400`；模型总数增至 24，可调档模型增至 8。
 
 ## v0.3.6 更新
 
@@ -47,7 +60,7 @@ workbuddy 插件：协议改写、别名还原、思考档位
 
 | 角色 | 仓库 | 说明 |
 | :--- | :--- | :--- |
-| 本插件主仓 | [p2109220548-ctrl/workbuddy-cli-proxy](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy) | 源码、文档与发布资产，当前 `v0.3.6` |
+| 本插件主仓 | [p2109220548-ctrl/workbuddy-cli-proxy](https://github.com/p2109220548-ctrl/workbuddy-cli-proxy) | 源码、文档与发布资产，当前 `v0.3.8` |
 | 总实现宿主 | [router-for-me/CLIProxyAPI](https://github.com/router-for-me/CLIProxyAPI) | 核心协议网关，约 6 万 Stars，提供协议转换、管理面板与插件宿主 |
 | 桌面端宿主 | [router-for-me/EasyCLIProxyAPI](https://github.com/router-for-me/EasyCLIProxyAPI) | 官方图形界面启动器，约 3.8 千 Stars，负责网关配置与启停 |
 | 官方插件商店 | [router-for-me/CLIProxyAPI-Plugins-Store](https://github.com/router-for-me/CLIProxyAPI-Plugins-Store) | CPA 官方插件注册索引仓库 |
@@ -65,7 +78,7 @@ Fork 镜像仓保留上游社区入口，便于从源插件页面进入本实现
 - **协议与模型转发**：请求发往 `copilot.tencent.com/v2/chat/completions`，插件还原别名并完成流式聚合。
 - **凭据绑定模型**：模型挂在启用中的凭据上，`workbuddy` 凭据全部禁用后模型自动从 `/v1/models` 隐藏。
 
-## 支持模型（23 个）
+## 支持模型（24 个）
 
 全系模型声明输出上限为 `8192` tokens，实际可用性以 CodeBuddy 账号权限为准。
 
@@ -75,6 +88,7 @@ Fork 镜像仓保留上游社区入口，便于从源插件页面进入本实现
 | GLM | `glm-5.2` · `glm-5.3` · `glm-5.3-flash` · `glm-5.3-flashx` | 1,000,000 | `glm-5.2`、`5.3` 与 `5.3-flash` 支持思考档位 |
 | GLM 其他 | `glm-5.1` · `glm-5v-turbo` | 131,072 | `glm-5v-turbo` 支持多模态识图 |
 | Kimi 旗舰 | `kimi-k2.8-preview` · `kimi-k3` | 1,048,576 | `k2.8-preview` 支持三档思考 |
+| Kimi 高速 | `kimi-k3.2-flash` | 1,000,000 | 支持五档思考（禁 `none`） |
 | Kimi 常规 | `kimi-k2.6` · `kimi-k2.7` | 262,144 | 面向常规对话与代码辅助 |
 | MiniMax 旗舰 | `minimax-m4` | 1,000,000 | 支持 High 和 Max |
 | MiniMax | `minimax-m3.1-flash` | 1,000,000 | 支持五档思考 |
@@ -131,7 +145,7 @@ GET  /v0/management/plugin-store
 POST /v0/management/plugin-store/workbuddy/install
 ```
 
-日志输出 `plugin loaded ... plugin_id=workbuddy` 且管理接口返回版本 `0.3.6`，即完成部署。
+日志输出 `plugin loaded ... plugin_id=workbuddy` 且管理接口返回版本 `0.3.8`，即完成部署。
 
 ### 方式 B：Windows 手工替换 DLL
 
@@ -139,16 +153,16 @@ POST /v0/management/plugin-store/workbuddy/install
 
 1. **停止网关**：退出正在运行的 `cli-proxy-api.exe`，解除 DLL 文件占用。
 2. **备份当前文件**：将 `plugins\workbuddy.dll` 备份为 `workbuddy.dll.bak`。
-3. **下载资产**：从 [v0.3.6 发布页][rel-v036] 获取 ZIP 包与 `checksums.txt`。
+3. **下载资产**：从 [v0.3.8 发布页][rel-v038] 获取 ZIP 包与 `checksums.txt`。
 4. **校验哈希**：在下载目录打开 PowerShell，按下面命令核对 SHA-256。
 
 ```powershell
-Get-FileHash .\workbuddy_0.3.6_windows_amd64.zip -Algorithm SHA256
-Select-String -Path .\checksums.txt -Pattern 'workbuddy_0.3.6_windows_amd64.zip'
+Get-FileHash .\workbuddy_0.3.8_windows_amd64.zip -Algorithm SHA256
+Select-String -Path .\checksums.txt -Pattern 'workbuddy_0.3.8_windows_amd64.zip'
 ```
 
 5. **解压替换**：将压缩包根目录内的 `workbuddy.dll` 放入 CPA 的 `plugins\` 目录。
-6. **启动核验**：重启 CPA 后访问 `/v0/management/plugins` 确认版本为 `0.3.6`。
+6. **启动核验**：重启 CPA 后访问 `/v0/management/plugins` 确认版本为 `0.3.8`。
 
 出现异常时，停止 CPA 并用备份文件覆盖回 `workbuddy.dll` 即可回滚。
 
@@ -164,14 +178,14 @@ cd workbuddy-cli-proxy
 make build
 
 # 打包指定平台商店兼容 zip
-make package VERSION=0.3.6 GOOS=windows GOARCH=amd64
+make package VERSION=0.3.8 GOOS=windows GOARCH=amd64
 ```
 
 也可直接传参编译指定架构：
 
 ```bash
 CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
-  go build -trimpath -buildmode=c-shared -ldflags "-s -w -X main.pluginVersion=0.3.6" \
+  go build -trimpath -buildmode=c-shared -ldflags "-s -w -X main.pluginVersion=0.3.8" \
   -o workbuddy.dll .
 ```
 
@@ -188,6 +202,10 @@ CGO_ENABLED=1 GOOS=windows GOARCH=amd64 \
 ### 1. 面板 OAuth 扫码登录
 
 访问 `http://127.0.0.1:8317/management.html`，输入 `secret-key` 登录后选择 `workbuddy` 扫码授权。
+
+自 `v0.3.8` 起，每次扫码按账号标识存为 `workbuddy-<uid>.json`（缺失 `uid` 时回退 JWT `sub` 或短哈希），多账号可同时登录并保留原文件名。
+
+若之前留有旧版 `workbuddy.json`，重登同一账号会新增 `workbuddy-<uid>.json` 而不删旧文件，确认可用后可手动清理旧文件。
 
 ### 2. 专属页面或 HTTP 接口添加 API Key
 
@@ -221,6 +239,8 @@ curl -X POST 'http://127.0.0.1:8317/v0/management/workbuddy/api-key' \
 ```
 
 API Key 模式不触发 token 刷新，请求自动附带 `Authorization: Bearer` 与 `X-API-Key`。
+
+多账号手工上传 JSON 时请使用不同文件名（如 `workbuddy-1.json`、`workbuddy-2.json`），避免 CPA 按同名文件直接覆盖。
 
 ### 根级字段与别名过滤
 
@@ -268,7 +288,7 @@ CodeBuddy 上游只接受流式请求，非流式请求会被拒绝并返回 `11
 
 ## 思考模式控制
 
-以下 7 款模型支持在请求体中传 `reasoning_effort`，或直接在模型名末尾拼接括号后缀。
+以下 8 款模型支持在请求体中传 `reasoning_effort`，或直接在模型名末尾拼接括号后缀。
 
 | 模型 ID | 支持档位 | 特殊说明 |
 | :--- | :--- | :--- |
@@ -276,6 +296,7 @@ CodeBuddy 上游只接受流式请求，非流式请求会被拒绝并返回 `11
 | `glm-5.3` | `low` · `high` · `max` | 未指定时沿用上游默认档位 |
 | `glm-5.3-flash` | `low` · `high` · `max` | 未指定 `none` 时按默认处理 |
 | `kimi-k2.8-preview` | `low` · `high` · `max` | 未指定时沿用上游默认档位 |
+| `kimi-k3.2-flash` | `low` · `medium` · `high` · `xhigh` · `max` | 五档精细调节（禁 `none`） |
 | `glm-5.2` | `high` · `xhigh` | 仅开放高思考档位 |
 | `minimax-m3.1-flash` | `low` · `medium` · `high` · `xhigh` · `max` | 五档精细调节 |
 | `minimax-m4` | `high` · `max` | 未指定时沿用上游默认档位 |
@@ -314,6 +335,7 @@ curl http://127.0.0.1:8317/v1/chat/completions \
 | 上游 `11101` 提到 `unsupported content type ... file` | 内容块白名单归一化（v0.3.6 更新） |
 | 上游返回 `11102` | 根级字段与别名过滤 |
 | 档位返回 HTTP `400` | 思考模式控制的档位表 |
+| 添加第二账号覆盖原账号 | 升级至 `v0.3.8` 并重启 CPA；手工上传 JSON 需使用不同文件名 |
 | 触发 `429` 或 `14018` | 流式与 429 轮换 |
 
 ## 发布与商店收录
@@ -321,6 +343,8 @@ curl http://127.0.0.1:8317/v1/chat/completions \
 | 入口 | 说明 |
 | :--- | :--- |
 | [最新发布页][rel-latest] | 最新正式版 ZIP 与 `checksums.txt` |
+| [v0.3.8 发布页][rel-v038] | 修复多账号 OAuth 登录与刷新覆盖 `workbuddy.json` |
+| [v0.3.7 发布页][rel-v037] | 新增 `kimi-k3.2-flash`（1M 上下文与五档思考） |
 | [v0.3.6 发布页][rel-v036] | 修复 PDF `document` 块触发上游 `11101` 的问题 |
 | [v0.3.5 发布页][rel-v035] | 本地 Token 计数与 MiniMax-M4 补丁 |
 | [v0.3.4 发布页][rel-v034] | 22 模型与 6 款思考档位的正式版 |
@@ -348,6 +372,8 @@ curl http://127.0.0.1:8317/v1/chat/completions \
 [easy-cpa]: https://github.com/router-for-me/EasyCLIProxyAPI
 [cpa-store]: https://github.com/router-for-me/CLIProxyAPI-Plugins-Store
 [rel-latest]: https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/latest
+[rel-v038]: https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.8
+[rel-v037]: https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.7
 [rel-v036]: https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.6
 [rel-v035]: https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.5
 [rel-v034]: https://github.com/p2109220548-ctrl/workbuddy-cli-proxy/releases/tag/v0.3.4
