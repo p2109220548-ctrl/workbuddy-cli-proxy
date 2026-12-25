@@ -41,6 +41,19 @@ func TestModelThinkingSelection(t *testing.T) {
 			wantEffort: "max",
 		},
 		{
+			name:       "Kimi K3.2 Flash forwards Extra High effort",
+			hostModel:  "kimi-k3.2-flash(xhigh)",
+			payload:    `{"model":"kimi-k3.2-flash","reasoning_effort":"high","stream":true}`,
+			wantModel:  "kimi-k3.2-flash",
+			wantEffort: "xhigh",
+		},
+		{
+			name:      "Kimi K3.2 Flash rejects disabled reasoning",
+			hostModel: "kimi-k3.2-flash(none)",
+			payload:   `{"model":"kimi-k3.2-flash","stream":true}`,
+			invalid:   true,
+		},
+		{
 			name:      "use original model after host translation",
 			hostModel: "deepseek-v4.1-flash",
 			payload:   `{"model":"deepseek-v4.1-flash","stream":true}`,
@@ -128,11 +141,15 @@ func TestWorkBuddyCatalogAdvertisesVerifiedChoices(t *testing.T) {
 			model.Thinking.ZeroAllowed || !slices.Equal(model.Thinking.Levels, []string{"high", "max"})) {
 			t.Fatal("MiniMax M4 context length or thinking choices differ from the catalog")
 		}
+		if model.ID == "kimi-k3.2-flash" && (model.ContextLength != 1000000 || model.Thinking == nil ||
+			model.Thinking.ZeroAllowed || !slices.Equal(model.Thinking.Levels, []string{"low", "medium", "high", "xhigh", "max"})) {
+			t.Fatal("Kimi K3.2 Flash context length or thinking choices differ from the catalog")
+		}
 		if model.ID == "glm-5.3-flash" && (model.Thinking == nil || model.Thinking.ZeroAllowed) {
 			t.Fatal("GLM-5.3 Flash must advertise only supported named levels")
 		}
 	}
-	if !deepSeekSeen || !ids["minimax-m2.7"] || !ids["minimax-m3.1-flash"] || !ids["minimax-m4"] || !ids["hy3-preview-agent"] {
+	if !deepSeekSeen || !ids["minimax-m2.7"] || !ids["minimax-m3.1-flash"] || !ids["minimax-m4"] || !ids["kimi-k3.2-flash"] || !ids["hy3-preview-agent"] {
 		t.Fatal("verified thinking profile, new model, or legacy ID missing")
 	}
 }

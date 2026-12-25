@@ -21,6 +21,7 @@ var workBuddyThinkingProfiles = map[string]thinkingProfile{
 	"glm-5.3-flash":       {levels: []string{"low", "high", "max"}},
 	"glm-5.2":             {levels: []string{"high", "xhigh"}},
 	"kimi-k2.8-preview":   {levels: []string{"low", "high", "max"}},
+	"kimi-k3.2-flash":     {levels: []string{"low", "medium", "high", "xhigh", "max"}},
 	"minimax-m3.1-flash":  {levels: []string{"low", "medium", "high", "xhigh", "max"}},
 	"minimax-m4":          {levels: []string{"high", "max"}},
 }

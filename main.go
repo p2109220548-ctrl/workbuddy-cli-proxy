@@ -81,7 +81,7 @@ import (
 // pluginVersion is injected at link time for release builds:
 //
 //	-ldflags "-X main.pluginVersion=0.3.6"
-var pluginVersion = "0.3.6"
+var pluginVersion = "0.3.7"
 
 const (
 	providerName   = "workbuddy"
@@ -393,6 +393,7 @@ func wbModels() []pluginapi.ModelInfo {
 		{"kimi-k2.7", "Kimi K2.7", 262144},
 		{"kimi-k2.8-preview", "Kimi K2.8 Preview", 1048576},
 		{"kimi-k3", "Kimi K3", 1048576},
+		{"kimi-k3.2-flash", "Kimi K3.2 Flash", 1000000},
 		{"minimax-m3-pay", "MiniMax M3", 204800},
 		{"minimax-m3.1-flash", "MiniMax M3.1 Flash", 1000000},
 		{"minimax-m4", "MiniMax M4", 1000000},
